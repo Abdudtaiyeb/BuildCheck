@@ -2,6 +2,10 @@
 
 V1 educational release for Linux x86-64. Local-only. Keep Guide_doc and private data outside Git history.
 
+## Workspace redesign preview
+
+The source launcher on this branch uses the [new workspace](UPGRADE_PROGRESS.md) after the frontend build. The packaged V1 folder still has the original interface. To try the redesign without opening your saved workspace, run `./BuildCheck --browser` from the repository after building. Demo projects disappear on exit.
+
 ## Quick start on this laptop
 
 The commands below use the source launcher. To use the self-contained application
@@ -75,9 +79,9 @@ Demo data vanishes on exit. Managed persistent mode starts MongoDB automatically
 
 Try Create project → Save revision → Run checks. The example deliberately exceeds
 a 5 V limit. Select Supply and change its output to 5 V, save again and rerun.
-Measure path should return 5 m. Switching projects discards unsaved edits.
+Open Experiments and choose Measure path for the 5 m example. Use History to revisit the first revision. Save edits before leaving Design for another project.
 
-frontend/src/main.tsx handles project selection (latest 100), visual editing, checks
+frontend/src/main.tsx handles project selection (100 per page), visual editing, checks
 and CSV. frontend/src/styles.css styles the workspace. backend/buildcheck/__main__.py
 serves frontend/dist and the API on one loopback origin. Rebuild on this laptop with
 

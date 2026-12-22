@@ -5,15 +5,16 @@ import { once } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 const packaged = process.argv.includes("--release");
+const persistent = packaged || process.argv.includes("--persistent");
 const launch =
   process.cwd() +
   (packaged ? "/dist/linux-v1/BuildCheck/BuildCheck" : "/BuildCheck");
 const root = mkdtempSync(tmpdir() + "/bc-");
 const env = { ...process.env, XDG_DATA_HOME: root };
-const mode = packaged ? /Local MongoDB/ : /Temporary demo/;
+const mode = persistent ? /Local MongoDB/ : /Temporary demo/;
 const server = spawn(
   launch,
-  packaged ? ["--persistent", "--browser"] : ["--browser"],
+  persistent ? ["--persistent", "--browser"] : ["--browser"],
   { env, stdio: ["ignore", "pipe", "inherit"] },
 );
 const done = once(server, "exit");
@@ -24,7 +25,7 @@ try {
     .trim()
     .split(/\s+/)[1];
   browser = await pw.launch(
-    packaged
+    persistent
       ? {
           executablePath: "/usr/bin/google-chrome-stable",
           headless: false,
@@ -54,9 +55,62 @@ try {
   await page.getByRole("alert").waitFor();
   await page.goto(url);
   await page.getByText(mode).waitFor();
-  for (const name of ["Create project", "Save revision", "Run checks"])
-    await page.getByRole("button", { name }).click();
-  await page.getByText(/FAIL.*max_voltage/).waitFor();
+  const click = (name) => page.getByRole("button", { name }).click();
+  const finding = (status, rule) =>
+    page
+      .locator(
+        'article[data-status="' + status + '"][data-rule="' + rule + '"]',
+      )
+      .waitFor();
+  const layout = async () => {
+    for (const [width, height] of [
+      [1366, 768],
+      [1024, 768],
+      [800, 900],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const positions = await page.evaluate(() => {
+        const top = (s) =>
+          Math.round(document.querySelector(s).getBoundingClientRect().top);
+        return {
+          width: document.documentElement.scrollWidth,
+          save: top(".save"),
+          check: top(".actions button:last-child"),
+          canvas: top(".canvas"),
+        };
+      });
+      console.log(width, positions);
+      if (
+        positions.width > width + 1 ||
+        positions.save > height - 50 ||
+        positions.check > height - 50 ||
+        positions.canvas > height - 160
+      )
+        throw Error("Workspace layout regression");
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      if ((await page.locator(".save").boundingBox()).y < 0)
+        throw Error("Sticky actions lost");
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+  };
+  await click("Create project");
+  await page.locator(".react-flow__node").first().waitFor();
+  if (!(await page.getByRole("button", { name: "Run checks" }).isDisabled()))
+    throw Error("Unsaved revision check enabled");
+  await layout();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  if (
+    (await page
+      .locator("aside")
+      .evaluate((n) => getComputedStyle(n).animationName)) !== "none"
+  )
+    throw Error("Motion preference ignored");
+  await click("Save revision");
+  await click("Run checks");
+  await finding("FAIL", "max_voltage");
   const waiting = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Download validation report" })
@@ -70,8 +124,9 @@ try {
   )
     throw Error("Invalid report");
   console.log("Saved revision report passed");
+  await click("Experiments");
   await page.getByRole("button", { name: "Measure path" }).click();
-  await page.getByText(/distance_m.*5/).waitFor();
+  await page.locator("dd").getByText("5", { exact: true }).first().waitFor();
 
   await page.getByText("Measure from video").click();
   await page.getByLabel("Local video").setInputFiles(".local/test.webm");
@@ -88,11 +143,10 @@ try {
   await point(70, 30);
   await page.getByRole("button", { name: "Use video samples" }).click();
   await page.getByRole("button", { name: "Measure path" }).click();
-  await page.getByText(/observed_s.*0.5/).waitFor();
+  await page.locator("dd").getByText("0.5", { exact: true }).first().waitFor();
   await page.getByLabel("Compare trial").selectOption({ index: 2 });
   await page.getByText(/Distance change: -4.000/).waitFor();
   console.log("Video calibration and trial comparison passed");
-  const click = (name) => page.getByRole("button", { name }).click();
   for (const clip of ["blank", "marker"]) {
     await page
       .getByLabel("Local video")
@@ -119,7 +173,19 @@ try {
       throw Error("Inaccurate marker displacement " + measured);
     console.log("Automatic marker and rejection checks passed");
   }
+  await click(/^Checks/);
+  await finding("FAIL", "max_voltage");
+  await click(/^Design$/);
   await click(/Disconnect Supply/);
+  await page.getByText("Connect ports", { exact: true }).click();
+  for (const name of ["Output", "Input"]) {
+    const box = page.getByRole("combobox", { name: new RegExp("^" + name) });
+    await box.focus();
+    await box.press("ArrowDown");
+  }
+  await page.getByRole("button", { name: "Connect wire" }).press("Enter");
+  await click(/Disconnect Supply/);
+  console.log("Keyboard wiring passed");
   const wire = async () => {
     await page.locator(".canvas").scrollIntoViewIfNeeded();
     const from = await page
@@ -149,25 +215,42 @@ try {
   await click("Add battery");
   for (const [i, value] of [10, 8, 2, 4, 5, 0.8, 0.8, 3600, 4, 0].entries())
     await page.locator(".energy input").nth(i).fill(String(value));
+  if (!(await page.getByRole("button", { name: "Run checks" }).isDisabled()))
+    throw Error("Dirty draft check enabled");
+  await page.route(
+    "**/api/projects/*/revisions",
+    (route) =>
+      route.fulfill({ status: 409, json: { detail: "Stale test revision" } }),
+    { times: 1 },
+  );
+  await click("Save revision");
+  await page.getByRole("alert").waitFor();
+  if ((await page.getByLabel(/supply .V./i).inputValue()) !== "5")
+    throw Error("Draft lost after conflict");
+  await click("Dismiss");
   await click("Save revision");
   await click("Run checks");
-  await page.getByText(/CONDITIONAL.*battery/).waitFor();
-  await page.getByText(/PASS.*max_voltage/).waitFor();
-  await page.getByText(/FAIL.*budget/).waitFor();
+  await finding("CONDITIONAL", "battery");
+  await finding("PASS", "max_voltage");
+  await finding("FAIL", "budget");
   await page.getByText(/0.3142 m.s/).waitFor();
+  await click("History");
   await page.getByLabel("Revision history").selectOption({ index: 1 });
   await click("Run checks");
-  await page.getByText(/FAIL.*max_voltage/).waitFor();
+  await finding("FAIL", "max_voltage");
+  await click(/^Design$/);
   await click("Add component");
   await page.getByLabel("Component name").fill("Encoder");
   await page.getByLabel("Port type").selectOption("signal");
   await click("Add port");
-  await click("Save revision");
+  await click("Save as new revision");
   await page.getByText("Encoder", { exact: true }).first().waitFor();
   console.log("Editor, connection, revision and CSV checks passed");
+  await click("History");
   const exportEvent = page.waitForEvent("download");
   await click("Export saved project");
   const archive = await exportEvent;
+  await click(/‹ Projects/);
   await page.getByText("Import project copy").click();
   await page.getByLabel("Import project file").setInputFiles({
     name: "project.json",
@@ -175,11 +258,13 @@ try {
     buffer: await readFile(await archive.path()),
   });
   await page.getByRole("heading", { name: "Bench rover (copy)" }).waitFor();
+  await click("History");
   if (
     (await page.getByLabel("Revision history").locator("option").count()) !== 3
   )
     throw Error("Missing copied history");
   console.log("Export and non-destructive import passed");
+  await click(/^Design$/);
   await page.getByText("Shared component catalog").click();
   await click("Save catalog version");
   await page
