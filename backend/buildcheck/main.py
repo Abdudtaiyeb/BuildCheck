@@ -152,7 +152,7 @@ def create_app(db, token, demo=False):
             "run": run,
             "limitations": [
                 "Educational estimate only. No safety approval.",
-                "Rolling resistance assumes level ground and constant coefficient.",
+                "Steady rolling resistance assumes constant coefficient and level ground unless an incline is entered.",
                 "XY samples use metres and seconds. Intervals over one second are excluded. Calibration is unverified.",
             ],
         }

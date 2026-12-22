@@ -67,3 +67,47 @@ def test_combined_current(a, b, status):
         status
     ]
     assert sum(result["counts"].values()) == len(result["findings"])
+
+
+def test_rover_bench():
+    d = Design(
+        expected_head=None,
+        connections=[],
+        nodes=[{"id": "a", "label": "Cart", "mass_kg": 2, "cost_inr": 100}],
+        budget_inr=100,
+        wheel_radius_m=0.05,
+        loaded_rpm=60,
+        incline_deg=30,
+        rolling_coefficient=0.02,
+    )
+    r = evaluate(d, True)
+    assert r["metrics"]["ideal_speed_m_s"] == pytest.approx(0.314159265)
+    assert r["metrics"]["grade_force_n"] == pytest.approx(9.80665)
+    assert r["metrics"]["total_wheel_torque_nm"] == pytest.approx(
+        0.05 * (9.80665 + 0.02 * 2 * 9.80665 * 3**0.5 / 2)
+    )
+    assert next(f["status"] for f in r["findings"] if f["rule"] == "budget") == "PASS"
+    with pytest.raises(ValueError):
+        Design(**(d.model_dump() | {"wheel_radius_m": 0}))
+
+
+def test_partial_budget():
+    d = Design(
+        expected_head=None,
+        connections=[],
+        nodes=[
+            {"id": "a", "label": "Wheel", "cost_inr": 200},
+            {"id": "b", "label": "Frame"},
+        ],
+        budget_inr=150,
+    )
+    for budget, status in [(150, "FAIL"), (300, "UNKNOWN")]:
+        d.budget_inr = budget
+        assert (
+            next(
+                f["status"]
+                for f in evaluate(d, False)["findings"]
+                if f["rule"] == "budget"
+            )
+            == status
+        )

@@ -102,14 +102,67 @@ def evaluate(design: Design, rover: bool):
             "PASS" if mass <= design.mass_limit_kg else "FAIL",
             f"{mass:g} kg against {design.mass_limit_kg:g} kg limit",
         )
+    known = math.fsum(n.cost_inr for n in design.nodes if n.cost_inr is not None)
+    complete = bool(design.nodes) and all(n.cost_inr is not None for n in design.nodes)
+    metrics["known_cost_inr"] = (
+        known if any(n.cost_inr is not None for n in design.nodes) else None
+    )
+    if (
+        design.budget_inr is not None
+        and known > design.budget_inr
+        and not math.isclose(known, design.budget_inr, rel_tol=1e-12)
+    ):
+        note(
+            "budget",
+            "FAIL",
+            f"Known items already cost ₹{known:.2f} against ₹{design.budget_inr:.2f}",
+        )
+    elif not complete or design.budget_inr is None:
+        note(
+            "budget",
+            "UNKNOWN",
+            "Enter every item price and budget in INR, including taxes and delivery.",
+        )
+    else:
+        note(
+            "budget",
+            "PASS",
+            f"Entered total ₹{known:.2f} within ₹{design.budget_inr:.2f}",
+        )
     if rover:
         c = design.rolling_coefficient
-        metrics["rolling_force_n"] = mass * 9.80665 * c if mass and c else None
-        if not (mass and c):
+        radius = design.wheel_radius_m
+        rpm = design.loaded_rpm
+        angle = math.radians(design.incline_deg or 0)
+        speed = math.tau * radius * rpm / 60 if radius and rpm else None
+        rolling = mass * 9.80665 * c * math.cos(angle) if mass and c else None
+        grade = mass * 9.80665 * math.sin(angle) if mass else None
+        torque = (rolling + grade) * radius if rolling is not None and radius else None
+        metrics.update(
+            rolling_force_n=rolling,
+            grade_force_n=grade,
+            ideal_speed_m_s=speed,
+            total_wheel_torque_nm=torque,
+        )
+        if speed is None:
+            note("speed", "UNKNOWN", "Supply wheel radius and loaded wheel RPM.")
+        else:
+            note(
+                "speed",
+                "CONDITIONAL",
+                f"{speed:.4g} m/s assumes steady loaded RPM and no slip.",
+            )
+        if torque is None:
             note(
                 "rolling",
                 "UNKNOWN",
-                "Level ground estimate requires mass and rolling coefficient",
+                "Enter all masses, rolling coefficient and radius. Blank slope assumes level ground.",
+            )
+        else:
+            note(
+                "rolling",
+                "CONDITIONAL",
+                f"Total steady wheel torque at {design.incline_deg or 0:g}° uphill. Excludes acceleration, drag and drivetrain losses.",
             )
     energy, status, reason = estimate(design.battery)
     metrics.update(energy)
@@ -118,7 +171,7 @@ def evaluate(design: Design, rover: bool):
         s: sum(f["status"] == s for f in findings)
         for s in ("FAIL", "UNKNOWN", "CONDITIONAL", "TEST_REQUIRED", "PASS")
     }
-    return {"engine": "0.3", "counts": counts, "metrics": metrics, "findings": findings}
+    return {"engine": "1.0", "counts": counts, "metrics": metrics, "findings": findings}
 
 
 def analyze(raw, *, capture=False):

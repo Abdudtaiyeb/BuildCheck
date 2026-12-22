@@ -20,6 +20,8 @@ type Port = {
   max_v?: number | null;
 };
 type Part = {
+  cost_inr?: number | null;
+  source_note?: string | null;
   based_on?: { key: string; version: number } | null;
   id: string;
   label: string;
@@ -30,6 +32,10 @@ type Part = {
 };
 type End = { node: string; port: string };
 type Design = {
+  budget_inr?: number | null;
+  wheel_radius_m?: number | null;
+  loaded_rpm?: number | null;
+  incline_deg?: number | null;
   battery?: Battery | null;
   nodes: Part[];
   connections: { source: End; target: End }[];
@@ -391,6 +397,28 @@ export function Editor({
               />
             </label>
           </div>
+          <div className="pair">
+            <label>
+              Item cost (INR)
+              <input
+                type="number"
+                min="0"
+                step=".01"
+                value={part.cost_inr ?? ""}
+                onChange={(e) => modify({ cost_inr: quantity(e.target.value) })}
+              />
+            </label>
+            <label>
+              Source or price date
+              <input
+                maxLength={80}
+                value={part.source_note ?? ""}
+                onChange={(e) =>
+                  modify({ source_note: e.target.value.trimStart() || null })
+                }
+              />
+            </label>
+          </div>
           <Tags
             name="Capabilities"
             tags={part.capabilities}
@@ -500,6 +528,42 @@ export function Editor({
       })}
       <details>
         <summary>Design requirements</summary>
+        <label>
+          Project budget (INR)
+          <input
+            type="number"
+            min="0"
+            step=".01"
+            value={d.budget_inr ?? ""}
+            onChange={(e) => update({ budget_inr: quantity(e.target.value) })}
+          />
+        </label>
+        {rover && (
+          <>
+            <p>
+              Steady uphill motion. Leave incline blank for level ground. Use
+              RPM measured at the loaded wheel.
+            </p>
+            {(
+              [
+                ["wheel_radius_m", "Wheel radius (m)"],
+                ["loaded_rpm", "Loaded RPM"],
+                ["incline_deg", "Incline (degrees)"],
+              ] as const
+            ).map(([key, name]) => (
+              <label key={key}>
+                {name}
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={d[key] ?? ""}
+                  onChange={(e) => update({ [key]: quantity(e.target.value) })}
+                />
+              </label>
+            ))}
+          </>
+        )}
         <Tags
           name="Required capabilities"
           tags={d.required_capabilities}

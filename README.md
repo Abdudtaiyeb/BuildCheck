@@ -254,3 +254,14 @@ Insert catalog copy starts an editable node with its source name and version.
 Project revisions retain the actual fields. Later changes cannot alter old designs.
 This is a single-workspace catalog. Project transfer preserves the embedded fields
 and source label. Full recovery also restores the shared catalog.
+
+## Bench budgets and ground rover
+
+Each node represents one part. Enter INR item costs including taxes and delivery,
+plus the price date or source. An incomplete bill stays unknown unless the known
+subtotal already exceeds budget. Source notes are user assertions.
+Open Design requirements for wheel radius, loaded wheel speed, incline and
+rolling coefficient. Speed is 2π × radius × RPM / 60. Total wheel torque is
+radius × mass × gravity × (rolling coefficient × cos θ + sin θ).
+Blank incline assumes level ground. These conditional estimates exclude slip,
+acceleration and drivetrain losses. They cannot establish actual climbing ability.

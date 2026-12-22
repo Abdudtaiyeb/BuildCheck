@@ -33,7 +33,12 @@ class CatalogSource(Model):
     version: int = Field(gt=0, strict=True)
 
 
+Price = Annotated[float, Field(ge=0, le=1e10, strict=True)]
+
+
 class Node(Model):
+    cost_inr: Price | None = None
+    source_note: Name | None = None
     based_on: CatalogSource | None = None
     position: Position | None = None
     id: Name
@@ -65,6 +70,10 @@ class Edge(Model):
 
 
 class Design(Model):
+    budget_inr: Price | None = None
+    wheel_radius_m: Positive | None = None
+    loaded_rpm: Positive | None = None
+    incline_deg: Annotated[float, Field(ge=0, lt=90, strict=True)] | None = None
     battery: Battery | None = None
     expected_head: UUID | None
     nodes: list[Node] = Field(max_length=200)
