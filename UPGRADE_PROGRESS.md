@@ -62,3 +62,21 @@ Vite entry JavaScript fell from 444.50 to 248.41 kB (143.84 to 79.63 kB gzip est
 27 backend tests passed. Demo Chromium and isolated persistent Chrome passed the Module 1 suite plus occupied-input guidance, stale-link disabling after a simulated conflict, R1/R2 comparison, stored check retrieval, exact keyboard focus and simulated legacy response handling. Native demo and isolated persistent smoke checks verified startup and API access. Full native editing, manual accessibility review and release packaging remain pending.
 
 Next, show unchecked and outdated revisions on project cards and compare validation outcomes with rule versions visible.
+
+# Module 3 · Project summaries and outcome comparison
+
+Dashboard.tsx calls GET /api/dashboard with q, domain, order, offset and limit. The existing project list remains available. The new route in backend/buildcheck/dashboard.py searches literal text, filters by domain and sorts by creation date or name with an ID tie-breaker. The default page size is 12 and the maximum is 50. Offset pages can shift during concurrent inserts. Use Refresh projects to reload the page.
+
+The highest committed revision number determines the current snapshot even if a save stopped before advancing the project pointer. A later check on R1 changes the last-checked timestamp without replacing R2 evidence. Draft, unchecked, outdated, older engine, failures and checked states are distinct. Counts describe only the newest revision. A completed check can include unresolved assumptions.
+
+Outcomes.tsx pairs rules by ordered endpoint IDs or known design-wide rules. Unidentified evidence remains separate. Engine differences trigger a warning. The comparison loads each side's latest saved check independently. Port links load the matching snapshot only after verifying its project and revision. Draft edits disable those links.
+
+## Reproduce the measurements
+
+Run `.venv/bin/python -m pytest -q backend/tests/test_live.py` with the project-local mongod available. The authenticated restart fixture monitors MongoDB commands for 12 projects. A list plus 12 latest-check calls used 25 find commands. The summary used one aggregate command. This comparison measures equivalent data retrieval through available endpoints. The previous dashboard did not display validation summaries.
+
+The aggregation joins only the page and one extra project. Server work still grows with revision history and literal searches can scan project names. The demo uses three batched collection reads because mongomock lacks nested lookup pipelines. Repository and index setup now run once per app instance. No record migration or backup format change.
+
+Vite entry JS increased from 248.41 to 252.18 kB (79.63 to 80.80 kB gzip estimate). Editor JS stayed at 199.79 kB. The production build and lint for changed Python files passed. All 30 backend tests passed including a 103-project pagination fixture. Both browser modes passed the 13-project flow, stale status, revision-specific jump and existing checks. Four widths covered workspace layout. Native demo and isolated persistent startup passed. All six guides matched.
+
+Next, improve engineering assumptions and trial evidence, including calibration provenance and comparison eligibility. Full native editing and release packaging remain pending.

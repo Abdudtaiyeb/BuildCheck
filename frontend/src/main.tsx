@@ -14,13 +14,7 @@ import { lazy, Suspense } from "react";
 const Editor = lazy(() =>
   import("./Editor").then((m) => ({ default: m.Editor })),
 );
-type Project = {
-  _id: string;
-  name: string;
-  head: string | null;
-  domain: string;
-  created_at: string;
-};
+import { Dashboard, type Project } from "./Dashboard";
 const example = {
   nodes: [
     {
@@ -57,8 +51,6 @@ const example = {
 };
 function App() {
   const [area, setArea] = useState<Area>("Design");
-  const [query, filter] = useState("");
-  const [hasMore, morePages] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
   const [checking, checkBusy] = useState(false);
   function go(next: Area) {
@@ -73,7 +65,6 @@ function App() {
     compare(null);
     setCsv("t_s,x_m,y_m\n0,0,0\n1,3,4");
   }
-  const [projects, list] = useState<Project[]>([]);
   const [project, select] = useState<Project>();
   const [name, rename] = useState("Bench rover");
   const [domain, setDomain] = useState("rover");
@@ -119,11 +110,6 @@ function App() {
       lock(false);
     }
   }
-  async function refresh(offset = 0) {
-    const rows = await request("projects?limit=100&offset=" + offset);
-    list(offset ? [...projects, ...rows] : rows);
-    morePages(rows.length === 100);
-  }
   useEffect(() => {
     act(async () => {
       if (!hasSession)
@@ -131,7 +117,6 @@ function App() {
           "Open the complete terminal link, including # and the text after it. Leave the terminal running.",
         );
       setMode((await request("health")).mode);
-      await refresh();
     });
   }, []);
   async function open(p: Project) {
@@ -177,7 +162,6 @@ function App() {
     setVersions([rev, ...versions]);
     clearResults();
     go("Design");
-    await refresh();
   }
 
   const number = versions.find((v) => v._id === active)?.number;
@@ -208,9 +192,6 @@ function App() {
       go("Design");
     }
   }
-  const matches = projects.filter((p) =>
-    p.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
   return (
     <fieldset disabled={busy} aria-label="BuildCheck workspace">
       <div className="sticky">
@@ -323,7 +304,6 @@ function App() {
                   act(async () => {
                     if (!discard()) return;
                     await open(await request("projects", { name, domain }));
-                    await refresh();
                   })
                 }
               >
@@ -355,64 +335,12 @@ function App() {
                           "Choose a project export, not a run report.",
                         );
                       await open(await request("import", data));
-                      await refresh();
                     });
                   }}
                 />
               </details>
             </section>
-            <section>
-              <h2>My projects</h2>
-              <label>
-                Search loaded projects
-                <input
-                  type="search"
-                  placeholder="Filter by name"
-                  value={query}
-                  onChange={(e) => filter(e.target.value)}
-                />
-              </label>
-              {!matches.length && (
-                <div className="empty">
-                  <Icon name="design" />
-                  <h3>
-                    {projects.length
-                      ? "No matching projects"
-                      : "Try the example circuit"}
-                  </h3>
-                  <p>
-                    {projects.length
-                      ? "Try another name."
-                      : "Create a project to inspect a 9 V supply connected to a meter rated for 5 V. Save the example and run checks to find the mismatch."}
-                  </p>
-                </div>
-              )}
-              {matches.map((p) => (
-                <button
-                  key={p._id}
-                  className="projectRow"
-                  onClick={() => act(() => open(p))}
-                >
-                  <Icon name={p.domain === "rover" ? "wheel" : "chip"} />
-                  <span>
-                    <strong>{p.name}</strong>
-                    <small>
-                      {p.domain === "rover" ? "Ground rover" : "Generic"} ·
-                      Created {new Date(p.created_at).toLocaleDateString()}
-                    </small>
-                  </span>
-                  <em>{p.head ? "Saved" : "Draft"}</em> →
-                </button>
-              ))}
-              {hasMore && (
-                <button
-                  className="link"
-                  onClick={() => act(() => refresh(projects.length))}
-                >
-                  Load more
-                </button>
-              )}
-            </section>
+            {hasSession && <Dashboard open={(p) => act(() => open(p))} />}
           </div>
         </main>
       ) : (
@@ -587,7 +515,31 @@ function App() {
             <section className="panel">
               <h2>History &amp; exports</h2>
               {active && versions.length > 1 && (
-                <Comparison key={active} active={active} versions={versions} />
+                <Comparison
+                  dirty={dirty}
+                  jump={(saved, end) => {
+                    if (dirty) return;
+                    act(async () => {
+                      const rev = await request(
+                        "revisions/" + saved.revision_id,
+                      );
+                      if (
+                        rev.project_id !== project._id ||
+                        rev._id !== saved.revision_id
+                      )
+                        throw Error("Check belongs to another snapshot.");
+                      view(rev._id);
+                      edit(JSON.stringify(rev.design));
+                      clearResults();
+                      setRun(saved);
+                      locate({ ...end });
+                      go("Design");
+                    });
+                  }}
+                  key={active}
+                  active={active}
+                  versions={versions}
+                />
               )}
               <label>
                 Revision history

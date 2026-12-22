@@ -790,3 +790,41 @@ figure {
   top: 0;
   background: #e6f3f2;
 }
+.projectRow b[data-state] {
+  color: var(--teal);
+  margin: 5px 0;
+}
+.projectRow
+  b:is(
+    [data-state="Failures"],
+    [data-state="Outdated"],
+    [data-state="Older engine"]
+  ) {
+  color: #a33e17;
+}
+.projectRow span {
+  overflow-wrap: anywhere;
+}
+.outcomes td {
+  vertical-align: top;
+}
+.outcomes td button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.83rem;
+  padding: 7px;
+  margin: 3px;
+}
+.outcomes strong[data-status="FAIL"] {
+  color: #a72f23;
+}
+.outcomes strong[data-status="PASS"] {
+  color: #006858;
+}
+.outcomes td details {
+  margin-block: 6px;
+}
+.compare .outcomes th {
+  width: 50%;
+}

@@ -81,7 +81,11 @@ Try Create project → Save revision → Run checks. The example deliberately ex
 a 5 V limit. Select Supply and change its output to 5 V, save again and rerun.
 Open Experiments and choose Measure path for the 5 m example. Use History to revisit the first revision. Save edits before leaving Design for another project.
 
-frontend/src/main.tsx handles project selection (100 per page), visual editing, checks
+My projects searches all names before pagination (12 per page). Filter by project type or sort by creation time or name. Refresh projects after changes in another window. Outdated means an earlier revision has a check and the newest one is unchecked. Checked may include unknown or conditional findings. Review counts before drawing conclusions.
+
+In History, choose a comparison revision. Open Evidence to read the reason or select a revision and port button to inspect its saved design. Save pending edits before following links.
+
+frontend/src/Dashboard.tsx handles selection. frontend/src/main.tsx coordinates visual editing, checks
 and CSV. frontend/src/styles.css styles the workspace. backend/buildcheck/__main__.py
 serves frontend/dist and the API on one loopback origin. Rebuild on this laptop with
 

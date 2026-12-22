@@ -1,3 +1,4 @@
+import { Outcomes, type Jump } from "./Outcomes";
 import { useState, useEffect } from "react";
 import { request } from "./api";
 
@@ -43,9 +44,13 @@ function difference(left: Snapshot, right: Snapshot) {
 export function Comparison({
   active,
   versions,
+  jump,
+  dirty,
 }: {
   active: string;
   versions: Version[];
+  jump: Jump;
+  dirty: boolean;
 }) {
   const others = versions.filter((v) => v._id !== active);
   const [base, pick] = useState(others[0]._id);
@@ -71,12 +76,16 @@ export function Comparison({
   return (
     <section className="compare">
       <h3>Compare saved designs</h3>
-      <p>
-        Read only · Draft edits excluded. Margin and test results are separate.
-      </p>
+      <p>Read only · Draft edits excluded.</p>
       <label>
         Compare against
-        <select value={base} onChange={(e) => pick(e.target.value)}>
+        <select
+          value={base}
+          onChange={(e) => {
+            set(undefined);
+            pick(e.target.value);
+          }}
+        >
           {others.map((v) => (
             <option key={v._id} value={v._id}>
               R{v.number}
@@ -84,6 +93,14 @@ export function Comparison({
           ))}
         </select>
       </label>
+      <Outcomes
+        key={base}
+        ids={[base, active]}
+        labels={[label(base), label(active)]}
+        jump={jump}
+        dirty={dirty}
+      />
+      <h3>Design changes</h3>
       <p role="status">
         {error || (rows ? rows.length + " differences" : "Loading snapshots…")}
       </p>

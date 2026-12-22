@@ -261,6 +261,15 @@ try {
   await voltageRow.waitFor();
   if ((await voltageRow.locator("td").allTextContents()).join(",") !== "9,5")
     throw Error("Revision comparison lost voltage");
+  const pair = page.locator(".outcomes tr").filter({ hasText: "max_voltage" });
+  await pair.locator('[data-status="FAIL"]').waitFor();
+  await pair.locator('[data-status="PASS"]').waitFor();
+  await pair.getByRole("button", { name: "R1 · meter / in" }).click();
+  await page.locator('.portRow[aria-label="meter / in"]:focus').waitFor();
+  await page.getByText("Viewing history", { exact: false }).first().waitFor();
+  await click("History");
+  await page.getByLabel("Revision history").selectOption({ index: 0 });
+  await click("History");
   await page.getByLabel("Revision history").selectOption({ index: 1 });
   await click(/^Checks/);
   await click("View last saved check");
@@ -311,6 +320,32 @@ try {
   await click("Export saved project");
   const archive = await exportEvent;
   await click(/‹ Projects/);
+  await page.locator('.projectRow [data-state="Outdated"]').waitFor();
+  await page.getByText(/Last checked R1/).waitFor();
+  for (let i = 0; i < 12; i++) {
+    const name = "Fixture " + String(i).padStart(2, "0");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await click("Create project");
+    await page.getByRole("heading", { name, exact: true }).waitFor();
+    await click(/‹ Projects/);
+  }
+  await click(/^Next$/);
+  await page.getByText(/Page 2 · 1 shown/).waitFor();
+  await page.getByLabel("Sort projects").selectOption("oldest");
+  await page.getByText(/Page 1 · 12 shown/).waitFor();
+  await page
+    .getByRole("combobox", { name: "Project type" })
+    .selectOption("generic");
+  await page.getByText(/No projects here/).waitFor();
+  await page
+    .getByRole("combobox", { name: "Project type" })
+    .selectOption("rover");
+  await page.getByLabel("Search all projects").fill("BENCH");
+  await page.getByText(/Page 1 · 1 shown/).waitFor();
+  await page.locator('.projectRow [data-state="Outdated"]').waitFor();
+  console.log(
+    "Outcome links, outdated summary, pagination, sort, filter and search passed",
+  );
   await page.getByText("Import project copy").click();
   await page.getByLabel("Import project file").setInputFiles({
     name: "project.json",
