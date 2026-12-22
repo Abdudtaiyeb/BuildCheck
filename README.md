@@ -128,3 +128,14 @@ After checking a snapshot or measuring a path, download the current JSON report.
 It contains the saved revision, run ID, timestamps, metrics, findings or measured
 coordinates, and limitations. The server checks project ownership. Review project
 names and measured data before sharing. The report excludes unsaved edits and raw video.
+
+## Phase energy model
+
+Open Battery and power phases and add a battery. Enter stored-energy limits,
+efficiencies as fractions, and total load and delivered generation for each phase.
+Save and run checks. energy.py integrates constant watts × seconds / 3600 in order.
+A shortage draws through discharge losses down to reserve. Surplus is limited
+by storage room, charge power and losses. Missing inputs are UNKNOWN. Inadequate
+power or energy is FAIL. Sufficient averages are CONDITIONAL. This is independent
+of the wiring graph. Peak transients, battery chemistry, temperature and aging
+are outside the model. Loads and generation are supplied by the user.

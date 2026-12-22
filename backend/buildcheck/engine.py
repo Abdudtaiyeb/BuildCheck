@@ -4,6 +4,7 @@ import csv
 import io
 import math
 
+from .energy import estimate
 from .models import Design
 
 
@@ -81,7 +82,10 @@ def evaluate(design: Design, rover: bool):
                 "UNKNOWN",
                 "Level ground estimate requires mass and rolling coefficient",
             )
-    return {"engine": "0.1", "metrics": metrics, "findings": findings}
+    energy, status, reason = estimate(design.battery)
+    metrics.update(energy)
+    note("battery", status, reason)
+    return {"engine": "0.2", "metrics": metrics, "findings": findings}
 
 
 def analyze(raw, *, capture=False):

@@ -1,14 +1,12 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
+
+from .base import Model, Positive
+from .energy import Battery
 
 Name = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\s].*$")]
-Positive = Annotated[float, Field(gt=0, le=1e8, strict=True)]
-
-
-class Model(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class Project(Model):
@@ -49,6 +47,7 @@ class Edge(Model):
 
 
 class Design(Model):
+    battery: Battery | None = None
     expected_head: UUID | None
     nodes: list[Node] = Field(max_length=200)
     connections: list[Edge] = Field(max_length=500)

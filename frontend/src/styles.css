@@ -197,3 +197,11 @@ figure {
   padding: 10px;
   font-size: 13px;
 }
+.energy {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+details {
+  margin: 14px 0;
+}

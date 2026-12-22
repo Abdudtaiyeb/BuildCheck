@@ -1,3 +1,4 @@
+import { Energy, type Battery } from "./Energy";
 import { useState, useEffect } from "react";
 import {
   ReactFlow,
@@ -27,6 +28,7 @@ type Part = {
 };
 type End = { node: string; port: string };
 type Design = {
+  battery?: Battery | null;
   nodes: Part[];
   connections: { source: End; target: End }[];
   mass_limit_kg?: number | null;
@@ -393,6 +395,7 @@ export function Editor({
           </label>
         )}
       </details>
+      <Energy plan={d.battery} save={(battery) => update({ battery })} />
     </>
   );
 }
