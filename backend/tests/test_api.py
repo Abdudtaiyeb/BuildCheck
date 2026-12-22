@@ -85,3 +85,18 @@ def test_trial_history(api):
     assert report["run"] == run and report["revision"]["_id"] == rev
     other = api.post("/api/projects", json={"name": "Other"}).json()["_id"]
     assert api.get(f"/api/projects/{other}/reports/" + run["_id"]).status_code == 404
+
+
+def test_catalog(api):
+    data = {"key": "Supply", "part": {"id": "item", "label": "Supply", "mass_kg": 1}}
+    first = api.post("/api/components", json=data).json()
+    data["part"]["mass_kg"] = 2
+    second = api.post("/api/components", json=data).json()
+    assert second["version"] == 2
+    assert api.get("/api/components/" + first["_id"]).json() == first
+    assert [
+        c["part"]["mass_kg"] for c in api.get("/api/components?key=Supply").json()
+    ] == [2, 1]
+    bad = {"id": "out", "direction": "out", "kind": "signal"}
+    data["part"]["ports"] = [bad, bad]
+    assert api.post("/api/components", json=data).status_code == 422

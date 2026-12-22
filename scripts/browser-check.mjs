@@ -155,6 +155,16 @@ try {
   )
     throw Error("Missing copied history");
   console.log("Export and non-destructive import passed");
+  await page.getByText("Shared component catalog").click();
+  await click("Save catalog version");
+  await page
+    .getByLabel("Catalog version")
+    .locator("option")
+    .first()
+    .waitFor({ state: "attached" });
+  await click("Insert catalog copy");
+  await page.getByText(/Based on .*v1/).waitFor();
+  console.log("Catalog insert passed");
 } finally {
   server.kill("SIGINT");
   await browser?.close();

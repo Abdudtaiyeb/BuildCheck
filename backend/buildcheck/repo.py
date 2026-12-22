@@ -31,6 +31,22 @@ class Repo:
         self.db = db
         db.revisions.create_index([("project_id", 1), ("number", 1)], unique=True)
 
+        db.components.create_index([("key", 1), ("version", 1)], unique=True)
+
+    def publish(self, component):
+        last = self.db.components.find_one(
+            {"key": component.key}, sort=[("version", -1)]
+        )
+        version = last["version"] + 1 if last else 1
+        part = component.part.model_dump(exclude={"position", "based_on"})
+        part["id"] = str(uuid4())
+        doc = record(key=component.key, version=version, part=part)
+        try:
+            self.db.components.insert_one(doc)
+        except DuplicateKeyError:
+            raise Conflict from None
+        return doc
+
     def get(self, collection, key):
         item = self.db[collection].find_one({"_id": str(key)})
         if not item:

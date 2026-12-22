@@ -305,6 +305,7 @@ function App() {
               )}
               {dirty && <small>UNSAVED CHANGES</small>}
               <Editor
+                request={request}
                 key={project._id + active}
                 value={design}
                 change={(s) => {

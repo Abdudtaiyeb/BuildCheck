@@ -245,3 +245,12 @@ protected storage. SHA-256 detects damage only. Restore files you trust.
 No passwords, service logs, local videos, uncommitted drafts or system collections
 are included. Broken revision chains, orphan records and unexpected collections
 stop the backup. Open affected projects to reconcile interrupted head updates first.
+
+## Local catalog
+
+Select a component, open Shared component catalog and save a version.
+Exact component names identify series. Saving again adds a new immutable version.
+Insert catalog copy starts an editable node with its source name and version.
+Project revisions retain the actual fields. Later changes cannot alter old designs.
+This is a single-workspace catalog. Project transfer preserves the embedded fields
+and source label. Full recovery also restores the shared catalog.

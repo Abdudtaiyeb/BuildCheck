@@ -9,7 +9,7 @@ from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
 from .engine import analyze, evaluate
-from .models import Design, Project
+from .models import Component, Design, Project
 from .portable import Archive, export_project, restore
 from .repo import Conflict, Missing, Repo, TooLarge, record
 
@@ -51,6 +51,23 @@ def create_app(db, token, demo=False):
             "ready": True,
             "mode": "Temporary demo · data lost on exit" if demo else "Local MongoDB",
         }
+
+    @app.get("/api/components")
+    def components(offset: int = Query(0, ge=0), key: str | None = None):
+        return list(
+            db.components.find({"key": key} if key else {})
+            .sort([("created_at", -1), ("_id", 1)])
+            .skip(offset)
+            .limit(50)
+        )
+
+    @app.get("/api/components/{identifier}")
+    def component(identifier: UUID):
+        return Repo(db).get("components", identifier)
+
+    @app.post("/api/components", status_code=201)
+    def publish(data: Component):
+        return Repo(db).publish(data)
 
     @app.get("/api/projects/{key}/export")
     def export(key: UUID):

@@ -20,6 +20,7 @@ type Port = {
   max_v?: number | null;
 };
 type Part = {
+  based_on?: { key: string; version: number } | null;
   id: string;
   label: string;
   mass_kg?: number | null;
@@ -104,10 +105,12 @@ function Tags({
   );
 }
 export function Editor({
+  request,
   value,
   change,
   rover,
 }: {
+  request: (path: string, data?: unknown) => Promise<any>;
   value: string;
   change: (s: string) => void;
   rover: boolean;
@@ -118,6 +121,53 @@ export function Editor({
   const [dir, direction] = useState("in");
   const [error, warn] = useState("");
   const part = d.nodes.find((n) => n.id === selected);
+  type Entry = { _id: string; key: string; version: number; part: Part };
+  const [entries, catalog] = useState<Entry[]>([]);
+  const [chosen, selectEntry] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [more, setMore] = useState(false);
+  const entry = entries.find((e) => e._id === chosen);
+  async function list(offset = 0) {
+    try {
+      const page: Entry[] = await request("components?offset=" + offset);
+      catalog(offset ? [...entries, ...page] : page);
+      setMore(page.length === 50);
+      if (!offset) selectEntry(page[0]?._id ?? "");
+    } catch (e) {
+      warn(String(e));
+    }
+  }
+  useEffect(() => {
+    list();
+  }, []);
+  async function publish() {
+    if (!part) return;
+    setSaving(true);
+    try {
+      await request("components", { key: part.label, part });
+      await list();
+      warn("");
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  function insert() {
+    if (!entry) return;
+    const id = crypto.randomUUID();
+    update({
+      nodes: [
+        ...d.nodes,
+        {
+          ...entry.part,
+          id,
+          based_on: { key: entry.key, version: entry.version },
+        },
+      ],
+    });
+    choose(id);
+  }
   function update(fields: Partial<Design>) {
     change(JSON.stringify({ ...d, ...fields }));
   }
@@ -286,6 +336,40 @@ export function Editor({
         </select>
         <button onClick={add}>Add component</button>
       </div>
+      <details>
+        <summary>Shared component catalog</summary>
+        <p>
+          Save the selected part under its current name. Reusing a name adds a
+          version. Inserted parts are editable copies.
+        </p>
+        <button disabled={!part || saving} onClick={publish}>
+          Save catalog version
+        </button>
+        <select
+          aria-label="Catalog version"
+          value={chosen}
+          onChange={(e) => selectEntry(e.target.value)}
+        >
+          {entries.map((e) => (
+            <option key={e._id} value={e._id}>
+              {e.key} · v{e.version}
+            </option>
+          ))}
+        </select>
+        <button disabled={!entry} onClick={insert}>
+          Insert catalog copy
+        </button>
+        {more && (
+          <button onClick={() => list(entries.length)}>
+            Load older versions
+          </button>
+        )}
+      </details>
+      {part?.based_on && (
+        <small>
+          Based on {part.based_on.key} · v{part.based_on.version}
+        </small>
+      )}
       {part && (
         <div key={part.id} className="inspector">
           <div className="pair">

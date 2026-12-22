@@ -28,13 +28,30 @@ class Position(Model):
     y: float = Field(ge=-1e6, le=1e6)
 
 
+class CatalogSource(Model):
+    key: Name
+    version: int = Field(gt=0, strict=True)
+
+
 class Node(Model):
+    based_on: CatalogSource | None = None
     position: Position | None = None
     id: Name
     label: Name
     ports: list[Port] = Field(default_factory=list, max_length=32)
     mass_kg: Positive | None = None
     capabilities: list[Name] = Field(default_factory=list, max_length=32)
+
+
+class Component(Model):
+    key: Name
+    part: Node
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if len({p.id for p in self.part.ports}) != len(self.part.ports):
+            raise ValueError("Duplicate catalog port")
+        return self
 
 
 class Endpoint(Model):
