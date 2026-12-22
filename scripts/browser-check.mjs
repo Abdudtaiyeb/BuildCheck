@@ -132,7 +132,19 @@ try {
   )
     throw Error("Invalid report");
   console.log("Saved revision report passed");
+  await finding("UNKNOWN", "min_voltage");
+  await page.getByText("How to read the models").click();
+  await page.getByText(/Sum input demand/).waitFor();
+  if (
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((e) => e.name.includes("/assets/Charts-")),
+    )
+  )
+    throw Error("Charts loaded before trial");
   await click("Experiments");
+  await page.getByLabel(/Setup label/).fill("bench");
   await page.getByRole("button", { name: "Measure path" }).click();
   await page.locator("dd").getByText("5", { exact: true }).first().waitFor();
 
@@ -153,7 +165,26 @@ try {
   await page.getByRole("button", { name: "Measure path" }).click();
   await page.locator("dd").getByText("0.5", { exact: true }).first().waitFor();
   await page.getByLabel("Compare trial").selectOption({ index: 2 });
-  await page.getByText(/Distance change: -4.000/).waitFor();
+  await page.getByText(/Different measurement methods/).waitFor();
+  await page.getByText(/Calibration · 1 m across/).waitFor();
+  const input = page.getByLabel("CSV", { exact: true });
+  await input.fill("t_s,x_m,y_m\n0,0,0\n1,0,4");
+  await click("Measure path");
+  await page.getByText(/Distance change: -1.000/).waitFor();
+  await page.locator(".plots svg").last().waitFor();
+  const dashed = page.locator(".plots svg [stroke-dasharray]");
+  if (!(await dashed.getAttribute("d"))?.includes("M42 26H330"))
+    throw Error("Wrong baseline interval");
+  await input.fill("t_s,x_m,y_m\n0,0,0\n1,3,4\n3,12,8");
+  await click("Measure path");
+  await page.getByText(/Coverage contains gaps/).waitFor();
+  await page.getByText(/Sample data · 3 rows/).click();
+  await page.getByRole("cell", { name: "Gap", exact: true }).waitFor();
+  await page.getByText(/33.333%/).waitFor();
+  if (await page.locator(".plots svg [stroke-dasharray]").count())
+    throw Error("Invalid baseline plotted");
+  await page.getByText(/Sample data · 3 rows/).click();
+  console.log("Coverage, gap table and compatible reference passed");
   console.log("Video calibration and trial comparison passed");
   for (const clip of ["blank", "marker"]) {
     await page
@@ -243,6 +274,7 @@ try {
   await click(/^Checks/);
   if (
     !(await page
+      .locator('article[data-rule="max_voltage"]')
       .getByRole("button", { name: "Locate meter / in" })
       .isDisabled())
   )
@@ -277,7 +309,14 @@ try {
   await click("Run checks");
   await finding("FAIL", "max_voltage");
   await page.getByText(/Margin -4 V/).waitFor();
-  await page.getByRole("button", { name: "Locate meter / in" }).press("Enter");
+  await page
+    .locator('fieldset:enabled article[data-rule="max_voltage"] button:enabled')
+    .first()
+    .waitFor();
+  await page
+    .locator('article[data-rule="max_voltage"]')
+    .getByRole("button", { name: "Locate meter / in" })
+    .press("Enter");
   await page.locator('.portRow[aria-label="meter / in"]:focus').waitFor();
   if ((await page.getByLabel("Component name").inputValue()) !== "Meter")
     throw Error("Wrong endpoint");

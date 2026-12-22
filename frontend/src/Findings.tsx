@@ -149,6 +149,41 @@ export function Findings({
       <div>
         <h2>Measured and estimated values</h2>
         <Metrics values={run.metrics} />
+        <details className="limits">
+          <summary>How to read the models</summary>
+          <h3>Electrical limits</h3>
+          <p>
+            Compare DC supply (V) with the minimum and maximum input ratings.
+            Margin is supply minus minimum at the floor, maximum minus supply at
+            the ceiling. Sum input demand (A) per output. Negative margin means
+            over limit. No transient or wiring losses are modeled.
+          </p>
+          <h3>Signal and bus</h3>
+          <p>
+            Protocol names must match. I²C addresses 8–119 are decimal. One
+            output represents one unsegmented bus. Verify levels, timing,
+            pull-ups and pinout physically.
+          </p>
+          <h3>Battery and cost</h3>
+          <p>
+            Each constant-power phase uses watts × seconds ÷ 3600 for Wh.
+            Stored-side charge and discharge limits, reserve and efficiency
+            constrain delivery. Aging and temperature are excluded. INR totals
+            use entered item costs only. Missing prices make the total a lower
+            bound.
+          </p>
+          <h3>Ground rover</h3>
+          <p>
+            Ideal speed = 2π × radius (m) × loaded RPM ÷ 60. Total wheel torque
+            (N·m) uses rolling and uphill forces × radius. Blank slope assumes
+            level ground. No slip, acceleration or drivetrain losses.
+          </p>
+          <p>
+            Unknown needs more data. Conditional depends on assumptions. Test
+            required needs physical evidence. Passing one check does not
+            establish readiness.
+          </p>
+        </details>
         <p>
           Each pass applies to one check. A voltage ceiling alone cannot
           establish compatibility. Confirm conditional estimates on the bench.

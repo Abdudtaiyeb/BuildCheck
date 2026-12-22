@@ -2,7 +2,11 @@ import { Icon, Rover } from "./Visuals";
 import { Findings, Metrics, type Run } from "./Findings";
 const areas = ["Design", "Checks", "Experiments", "History"] as const;
 type Area = (typeof areas)[number];
-import { Trial, Trace } from "./Trial";
+import { Trial } from "./Trial";
+import type { Source } from "./Charts";
+const Charts = lazy(() =>
+  import("./Charts").then((m) => ({ default: m.Charts })),
+);
 
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -63,7 +67,8 @@ function App() {
     setRun(null);
     show(null);
     compare(null);
-    setCsv("t_s,x_m,y_m\n0,0,0\n1,3,4");
+    labelSetup("");
+    loadSamples("t_s,x_m,y_m\n0,0,0\n1,3,4");
   }
   const [project, select] = useState<Project>();
   const [name, rename] = useState("Bench rover");
@@ -75,6 +80,12 @@ function App() {
   >([]);
   const [dirty, mark] = useState(false);
   const discard = () => !dirty || confirm("Discard unsaved changes?");
+  const [source, setSource] = useState<Source>({ method: "csv" });
+  const [setup, labelSetup] = useState("");
+  function loadSamples(data: string, origin: Source = { method: "csv" }) {
+    setCsv(data);
+    setSource(origin);
+  }
   const [csv, setCsv] = useState("t_s,x_m,y_m\n0,0,0\n1,3,4");
   const [result, show] = useState<any>();
   const [previous, compare] = useState<any>();
@@ -421,18 +432,39 @@ function App() {
             </p>
             <div className="trialGrid">
               <div>
-                <Trial key={project._id + active} load={setCsv} />
+                <Trial key={project._id + active} load={loadSamples} />
+                <label>
+                  Setup label (optional)
+                  <input
+                    maxLength={80}
+                    value={setup}
+                    placeholder="Same course, surface and load"
+                    onChange={(e) => labelSetup(e.target.value)}
+                  />
+                </label>
+                <p>
+                  Match setup labels only for equivalent trials. Editing
+                  coordinates resets the source to CSV. Charts show saved data.
+                </p>
                 <textarea
                   aria-label="CSV"
                   className="trial"
                   value={csv}
-                  onChange={(e) => setCsv(e.target.value)}
+                  onChange={(e) => loadSamples(e.target.value)}
                 />
                 <button
                   disabled={!active || dirty}
                   onClick={() =>
                     act(async () =>
-                      show(await request("revisions/" + active + "/csv", csv)),
+                      show(
+                        await request("revisions/" + active + "/csv", {
+                          csv,
+                          provenance: {
+                            ...source,
+                            setup: setup.trim() || null,
+                          },
+                        }),
+                      ),
                     )
                   }
                 >
@@ -444,9 +476,17 @@ function App() {
                     <select
                       aria-label="Compare trial"
                       value={previous?._id ?? ""}
-                      onChange={(e) =>
-                        compare(trials.find((t) => t._id === e.target.value))
-                      }
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        compare(null);
+                        if (id)
+                          act(async () => {
+                            const base = await request("runs/" + id);
+                            if (base.revision_id !== active)
+                              throw Error("Baseline revision mismatch");
+                            compare(base);
+                          });
+                      }}
                     >
                       <option value="">Choose a baseline</option>
                       {trials.map((t) => (
@@ -473,20 +513,15 @@ function App() {
                     >
                       Open recorded trial
                     </button>
-                    {result?.distance_m != null &&
-                      previous.distance_m != null && (
-                        <article>
-                          Distance change:{" "}
-                          {(result.distance_m - previous.distance_m).toFixed(3)}{" "}
-                          m. Compare only equivalent trials with matching
-                          coverage.
-                        </article>
-                      )}
                   </>
                 )}
               </div>
               <div>
-                {result?.trace && <Trace rows={result.trace} />}
+                {result?.trace?.length > 1 && (
+                  <Suspense fallback={<p>Loading charts…</p>}>
+                    <Charts key={result._id} trial={result} base={previous} />
+                  </Suspense>
+                )}
 
                 {result?.samples ? (
                   <>

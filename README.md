@@ -6,6 +6,12 @@ V1 educational release for Linux x86-64. Local-only. Keep Guide_doc and private 
 
 The source launcher on this branch uses the [new workspace](UPGRADE_PROGRESS.md) after the frontend build. The packaged V1 folder still has the original interface. To try the redesign without opening your saved workspace, run `./BuildCheck --browser` from the repository after building. Demo projects disappear on exit.
 
+For the feature preview, use demo mode or a separate data root. V2 reads V1 records. A V1 binary can reject designs or archives containing new V2 fields. Keep the original workspace separate.
+
+    preview=$(mktemp -d) && XDG_DATA_HOME="$preview" ./BuildCheck --persistent --browser
+
+Keep that temporary directory for the test session only. Use the same XDG_DATA_HOME on restart to reopen the same preview database.
+
 ## Quick start on this laptop
 
 The commands below use the source launcher. To use the self-contained application
@@ -130,13 +136,13 @@ Measure path saves those coordinates and plots them at equal XY scale. The first
 reference point is the origin, right is +X and up is +Y. Coordinates assume
 a flat plane parallel to the image. Perspective and lens distortion are not
 corrected. Browser timestamps are approximate. The clip stays in the browser.
-Only derived samples and metrics persist, without calibration or raw video.
+The preview stores coordinates, metrics, method, optional setup label and video reference length and pixel span. Raw footage and filenames stay out of the database. Editing sample text resets its source to CSV.
 Changing revisions resets the video picker. Check the CSV before submitting.
 
 CSV import accepts up to 100 KB. Video accepts browser-decodable WebM or MP4
 up to 100 MB and 500 manual samples. Mean speed uses only observed intervals.
 Pick a baseline among the latest 20 trials on the selected revision to see
-distance change. Confirm comparable conditions and coverage yourself.
+distance change and dashed reference speed. Enter the same setup label for repeated runs under matching conditions. The preview requires matching method, reference scale inputs, timing and full coverage. Missing provenance blocks comparison. Open Sample data to read the measured positions and interval speeds.
 No physical rover was measured. Synthetic tests cover a 5 m CSV and a 1 m
 manual video example.
 
@@ -199,9 +205,9 @@ project. The checksum catches accidental edits and cannot establish authorship.
 Use trusted files. Project exports are plaintext. Store copies privately.
 
 New IDs and timestamps are assigned. Trial metrics are recomputed. Re-run checks
-to get current findings. Previous validation reports, original videos, calibration,
+to get current findings. Previous validation reports, original videos,
 credentials and unsaved changes are excluded. Export per-run reports separately.
-Legacy trials without samples cannot be exported. Maximum 500 revisions, 500
+V2 exports preserve trial scale and source when available. Legacy trials without samples cannot be exported. Maximum 500 revisions, 500
 trials per revision, 2,000 trials overall, 12 MiB payload plus record limits.
 Avoid simultaneous writes while exporting. Interrupted import can leave unlinked
 records. Existing projects stay unchanged. This is project transfer only. Full

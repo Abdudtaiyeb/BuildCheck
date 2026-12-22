@@ -1,7 +1,7 @@
 import { Icon } from "./Visuals";
 import { Energy, type Battery } from "./Energy";
 import type { Endpoint } from "./Findings";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   ReactFlow,
   Background,
@@ -20,6 +20,9 @@ type Port = {
   voltage_v?: number | null;
   current_a?: number | null;
   max_v?: number | null;
+  min_v?: number | null;
+  protocol?: string | null;
+  address?: number | null;
 };
 type Part = {
   cost_inr?: number | null;
@@ -325,7 +328,8 @@ export function Editor({
       padding: number;
     }) => Promise<boolean>;
   } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Select before paint so the next frame always has the requested inspector row.
     if (!focusPort) return;
     const { node, port } = focusPort;
     if (
@@ -661,6 +665,13 @@ export function Editor({
             />
             {part.ports.map((p) => {
               const key = p.direction === "in" ? "max_v" : "voltage_v";
+              const updatePort = (changes: Partial<Port>) =>
+                modify({
+                  ports: part.ports.map((q) =>
+                    q === p ? { ...q, ...changes } : q,
+                  ),
+                });
+
               return (
                 <div
                   key={p.id}
@@ -713,6 +724,53 @@ export function Editor({
                                 : q,
                             ),
                           })
+                        }
+                      />
+                    </label>
+                  )}
+                  {p.kind === "power" && p.direction === "in" && (
+                    <label>
+                      {p.id} minimum (V)
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={p.min_v ?? ""}
+                        onChange={(e) =>
+                          updatePort({ min_v: quantity(e.target.value) })
+                        }
+                      />
+                    </label>
+                  )}
+                  {p.kind === "signal" && (
+                    <label>
+                      {p.id} protocol
+                      <select
+                        value={p.protocol ?? ""}
+                        onChange={(e) =>
+                          updatePort({
+                            protocol: e.target.value || null,
+                            address: null,
+                          })
+                        }
+                      >
+                        <option value="">Unknown</option>
+                        {["I2C", "UART", "SPI", "GPIO"].map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {p.protocol === "I2C" && p.direction === "in" && (
+                    <label>
+                      {p.id} address (decimal 8–119)
+                      <input
+                        type="number"
+                        min="8"
+                        max="119"
+                        value={p.address ?? ""}
+                        onChange={(e) =>
+                          updatePort({ address: quantity(e.target.value) })
                         }
                       />
                     </label>

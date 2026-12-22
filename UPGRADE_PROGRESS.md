@@ -80,3 +80,25 @@ The aggregation joins only the page and one extra project. Server work still gro
 Vite entry JS increased from 248.41 to 252.18 kB (79.63 to 80.80 kB gzip estimate). Editor JS stayed at 199.79 kB. The production build and lint for changed Python files passed. All 30 backend tests passed including a 103-project pagination fixture. Both browser modes passed the 13-project flow, stale status, revision-specific jump and existing checks. Four widths covered workspace layout. Native demo and isolated persistent startup passed. All six guides matched.
 
 Next, improve engineering assumptions and trial evidence, including calibration provenance and comparison eligibility. Full native editing and release packaging remain pending.
+
+# Module 4 · Engineering and trial evidence
+
+## Try the engineering checks
+
+In Design, select the meter. Set its minimum operating voltage to 4 V and maximum to 5 V. A 3 V supply fails the minimum with a −1 V margin. At 5 V both limits pass. A blank floor gives Unknown. Open How to read the models in Checks to review DC, battery, INR cost and rolling assumptions.
+
+For a synthetic signal bench, connect an I2C output to two I2C inputs on separate parts. Give both address 32 decimal. Engine 1.2 reports the conflict and links all three ports. Changing one to 33 removes the conflict. Matching protocol names require physical verification. The rule assumes one unsegmented bus per output. Multiplexers, electrical levels, bit rates and pull-up sizing are outside this model.
+
+## Compare repeated measurements
+
+Save the example trial with setup label bench. Change the final CSV row to 1,0,4 and measure again with the same label. Choose the first trial as baseline. The distance difference is −1 m. Append 3,12,8 and measure a third time. Only the first second of the three-second span counts. The two-second gap breaks the XY path and blocks comparison.
+
+Charts.tsx uses equal XY scale and interval means, with no speed assigned across gaps. The sample table pages 25 rows. Trial.tsx captures video method and reference geometry. The CSV endpoint still accepts a JSON string. New clients can submit an object with csv and provenance. Old samples remain readable with no invented calibration. Archived setup labels are plaintext, so avoid personal information.
+
+Comparison requires two distinct trials on the same revision with identical nonempty setup labels, method and calibration inputs, complete coverage, matching sample count and elapsed times within one microsecond. The label is a user assertion. It cannot establish equivalent physical conditions. Neither lens distortion nor timing uncertainty is corrected. Measurements and hardware validation remain separate.
+
+## Verification and remaining work
+
+The production build passed. Initial JS grew from 252.18 to 253.55 kB and the editor from 199.79 to 200.55 kB. The separate chart module is 4.83 kB (2.11 kB gzip estimate). The browser regression checks it stays unloaded before measuring a trial. No latency estimate was made.
+
+All 35 backend tests passed, including a legacy archive without provenance, metadata round-trip and deterministic voltage and signal fixtures. Chromium demo and Chrome with isolated MongoDB passed the end-to-end workflow. The tests verified a 1 m manual measurement, incompatible-method refusal, a −1 m compatible distance change, 33.333% coverage, the Gap table cell and revision-specific keyboard focus. Both native startup modes passed using synthetic workspaces. Original guide hashes matched. Next comes a recovery and packaging rehearsal with fresh data. Physical tests and complete native editing remain pending.

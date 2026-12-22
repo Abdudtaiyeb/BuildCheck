@@ -828,3 +828,36 @@ figure {
 .compare .outcomes th {
   width: 50%;
 }
+.plots svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #f0f6fa;
+  border-radius: 10px;
+  overflow: visible;
+}
+.plots svg text {
+  font: 12px system-ui;
+  fill: #163e54;
+}
+.plots progress {
+  width: 100%;
+  accent-color: #00735e;
+}
+.plots table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+.plots th,
+.plots td {
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #d3dee2;
+  padding: 4px;
+  text-align: right;
+}
+.plots h3,
+.limits h3 {
+  margin-top: 18px;
+}

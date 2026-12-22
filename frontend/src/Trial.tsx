@@ -1,49 +1,13 @@
 import { track } from "./marker";
 import { useEffect, useState, useRef } from "react";
 type Point = { x: number; y: number; t: number };
-type Sample = [number, number, number];
-export function Trace({ rows }: { rows: Sample[] }) {
-  if (!rows?.length) return null;
-  const xs = rows.map((r) => r[1]),
-    ys = rows.map((r) => r[2]);
-  const xmin = Math.min(...xs),
-    xmax = Math.max(...xs),
-    ymin = Math.min(...ys),
-    ymax = Math.max(...ys);
-  const scale = Math.min(
-    268 / (xmax - xmin || 1e-12),
-    148 / (ymax - ymin || 1e-12),
-  );
-  const x = (r: Sample) => 150 + (r[1] - (xmin + xmax) / 2) * scale;
-  const y = (r: Sample) => 90 - (r[2] - (ymin + ymax) / 2) * scale;
-  const path = rows
-    .map(
-      (r, i) =>
-        (i && r[0] - rows[i - 1][0] <= 1 ? "L" : "M") + x(r) + " " + y(r),
-    )
-    .join(" ");
-  return (
-    <figure>
-      <svg role="img" aria-label="Recorded XY path" viewBox="0 0 300 180">
-        <path d={path} fill="none" stroke="#136f64" strokeWidth="2" />
-        {[rows[0], rows[rows.length - 1]].map((r, i) => (
-          <circle
-            key={i}
-            cx={x(r)}
-            cy={y(r)}
-            r={5}
-            fill={i ? "#b95510" : "#126551"}
-          />
-        ))}
-      </svg>
-      <figcaption>
-        XY in metres · equal scale · orange end · gaps over 1 s omitted
-      </figcaption>
-    </figure>
-  );
-}
-
-export function Trial({ load }: { load: (s: string) => void }) {
+import type { Source } from "./Charts";
+export function Trial({
+  load,
+}: {
+  load: (s: string, source?: Source) => void;
+}) {
+  const [method, methodSet] = useState<Source["method"]>("manual");
   const [running, run] = useState(false);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -69,6 +33,7 @@ export function Trial({ load }: { load: (s: string) => void }) {
     warn("");
     try {
       const found = await track(video.current!, controller.signal);
+      methodSet("marker");
       set([a, b, ...found]);
     } catch (e) {
       warn(String(e));
@@ -92,6 +57,9 @@ export function Trial({ load }: { load: (s: string) => void }) {
       return warn("Use reference marks at least 10 pixels apart.");
     if (points.length > 2 && p.t <= points.at(-1)!.t)
       return warn("Seek to a later time.");
+    methodSet(
+      points.length <= 2 ? "manual" : method === "marker" ? "mixed" : method,
+    );
     set([...points, p]);
     warn("");
   }
@@ -241,6 +209,7 @@ export function Trial({ load }: { load: (s: string) => void }) {
                         ),
                       ),
                   ].join("\n"),
+                  { method, reference_m: Number(length), span_px: distance },
                 )
               }
             >
