@@ -8,7 +8,7 @@ from pydantic import Field
 
 from .base import Model
 from .engine import analyze
-from .models import Design, Project
+from .models import Design, Project, Provenance
 from .repo import Conflict, TooLarge, record
 
 LIMIT = 12 * 1024 * 1024
@@ -21,6 +21,7 @@ class Archive(Model):
 
 class Snapshot(Model):
     design: Design
+    provenance: list[Provenance | None] | None = Field(default=None, max_length=500)
     trials: list[str] = Field(max_length=500)
 
 
@@ -52,6 +53,7 @@ def export_project(repo, key):
             raise Conflict
         parent = rev["_id"]
         trials = []
+        provenance = []
         size += len(BSON.encode(rev))
         for run in repo.db.runs.find(
             {"revision_id": parent, "samples": {"$exists": True}}
@@ -68,10 +70,15 @@ def export_project(repo, key):
             if size > LIMIT or len(trials) >= 500:
                 raise TooLarge
             trials.append(csv)
+            provenance.append(run.get("provenance"))
         if size > LIMIT:
             raise TooLarge
         snapshots.append(
-            Snapshot(design=Design(expected_head=None, **rev["design"]), trials=trials)
+            Snapshot(
+                design=Design(expected_head=None, **rev["design"]),
+                trials=trials,
+                provenance=provenance if any(provenance) else None,
+            )
         )
     if parent != project["head"]:
         raise Conflict
@@ -112,10 +119,14 @@ def restore(repo, archive):
             raise TooLarge
         revisions.append(rev)
         project["head"] = rev["_id"]
-        for raw in snap.trials:
+        if snap.provenance is not None and len(snap.provenance) != len(snap.trials):
+            raise ValueError("Trial metadata count mismatch")
+        for i, raw in enumerate(snap.trials):
             if len(raw) > 500000 or len(runs) >= 2000:
                 raise TooLarge
             run = record(revision_id=rev["_id"], **analyze(raw, capture=True))
+            if snap.provenance and snap.provenance[i]:
+                run["provenance"] = snap.provenance[i].model_dump()
             if len(BSON.encode(run)) > 2 * 1024**2:
                 raise TooLarge
             runs.append(run)

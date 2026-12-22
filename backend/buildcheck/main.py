@@ -1,16 +1,18 @@
 import csv
 import os
 import secrets
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import Field
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
 from .dashboard import dashboard_router
 from .engine import analyze, evaluate
-from .models import Component, Design, Project
+from .models import Component, Design, Project, TrialInput
 from .portable import Archive, export_project, restore
 from .repo import Conflict, Missing, Repo, TooLarge, record
 
@@ -181,10 +183,15 @@ def create_app(db, token, demo=False):
         )
 
     @app.post("/api/revisions/{key}/csv")
-    def experiment(key: UUID, raw: str = Body(max_length=100000)):
+    def experiment(
+        key: UUID,
+        raw: Annotated[Annotated[str, Field(max_length=100000)] | TrialInput, Body()],
+    ):
         repo.get("revisions", key)
         try:
-            result = analyze(raw, capture=True)
+            result = analyze(raw if isinstance(raw, str) else raw.csv, capture=True)
+            if isinstance(raw, TrialInput):
+                result["provenance"] = raw.provenance.model_dump()
         except (ValueError, csv.Error) as exc:
             raise HTTPException(422, str(exc)) from None
         run = record(revision_id=str(key), **result)

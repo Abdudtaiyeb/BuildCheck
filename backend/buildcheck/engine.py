@@ -7,8 +7,7 @@ import math
 from .energy import estimate
 from .models import Design
 
-
-ENGINE_VERSION = "1.1"
+ENGINE_VERSION = "1.2"
 
 
 def ceiling(actual: float | None, limit: float | None, unit: str, *, partial=False):
@@ -21,9 +20,13 @@ def ceiling(actual: float | None, limit: float | None, unit: str, *, partial=Fal
         and math.isclose(actual, limit, rel_tol=1e-12)
     ):
         margin = 0.0
-    return dict(
-        actual=actual, limit=limit, unit=unit, margin=margin, lower_bound=partial
-    )
+    return {
+        "actual": actual,
+        "limit": limit,
+        "unit": unit,
+        "margin": margin,
+        "lower_bound": partial,
+    }
 
 
 def evaluate(design: Design, rover: bool):
@@ -31,23 +34,25 @@ def evaluate(design: Design, rover: bool):
 
     def note(rule, status, evidence, *refs: tuple[str, str], measurement=None):
         links = [
-            dict(node=node, port=port)
+            {"node": node, "port": port}
             for node, port in dict.fromkeys(refs)
             if (node, port) in ports
         ]
         findings.append(
-            dict(
-                rule=rule,
-                status=status,
-                evidence=evidence,
-                rule_version=ENGINE_VERSION,
-                links=links,
-                measurement=measurement,
-            )
+            {
+                "rule": rule,
+                "status": status,
+                "evidence": evidence,
+                "rule_version": ENGINE_VERSION,
+                "links": links,
+                "measurement": measurement,
+            }
         )
 
     ports = {(n.id, p.id): p for n in design.nodes for p in n.ports}
     connected = set()
+    buses = {}
+    floors = []
     loads = {}
     labels = {n.id: n.label for n in design.nodes}
     if not design.nodes:
@@ -76,7 +81,44 @@ def evaluate(design: Design, rover: bool):
             note("wiring", "FAIL", label + ": input already connected", source, target)
             continue
         connected.add(target)
+        if a.kind == "signal":
+            if not a.protocol or not b.protocol:
+                note(
+                    "protocol",
+                    "UNKNOWN",
+                    label + ": specify both protocols",
+                    source,
+                    target,
+                )
+            elif a.protocol != b.protocol:
+                note(
+                    "protocol",
+                    "FAIL",
+                    f"{label}: {a.protocol} vs {b.protocol}",
+                    source,
+                    target,
+                )
+            else:
+                note(
+                    "protocol",
+                    "TEST_REQUIRED",
+                    f"{label}: {a.protocol} labels match. Verify voltage levels, timing and pinout.",
+                    source,
+                    target,
+                )
+                if a.protocol == "I2C":
+                    if b.address is None:
+                        note(
+                            "bus_address",
+                            "UNKNOWN",
+                            label + ": enter a decimal device address",
+                            source,
+                            target,
+                        )
+                    else:
+                        buses.setdefault((source, b.address), []).append(target)
         if a.kind == "power":
+            floors.append((source, target, a.voltage_v, b.min_v, label))
             loads.setdefault(source, []).append(b.current_a)
             if a.voltage_v is None or b.max_v is None:
                 note(
@@ -133,6 +175,36 @@ def evaluate(design: Design, rover: bool):
                 prefix + f"{known:g} A combined against {limit:g} A rating",
                 source,
                 measurement=reading,
+            )
+    for source, target, actual, floor, label in floors:
+        margin = None if actual is None or floor is None else actual - floor
+        note(
+            "min_voltage",
+            "UNKNOWN" if margin is None else "FAIL" if margin < 0 else "PASS",
+            label
+            + (
+                ": specify supply and minimum operating voltage"
+                if margin is None
+                else ": supply minus minimum operating voltage"
+            ),
+            source,
+            target,
+            measurement={
+                "actual": actual,
+                "limit": floor,
+                "unit": "V",
+                "margin": margin,
+                "lower_bound": False,
+            },
+        )
+    for (source, address), targets in sorted(buses.items()):
+        if len(targets) > 1:
+            note(
+                "bus_address",
+                "FAIL",
+                f"Address {address} repeats on one declared I2C output. Check addressing or separate the buses.",
+                source,
+                *sorted(targets),
             )
     for key, p in ports.items():
         if p.direction == "in" and key not in connected:
@@ -293,7 +365,10 @@ def analyze(raw, *, capture=False):
                 missing += dt
             else:
                 elapsed += dt
-                length += math.hypot(x - previous[1], y - previous[2])
+                segment = math.hypot(x - previous[1], y - previous[2])
+                if not math.isfinite(segment / dt):
+                    raise ValueError("Time interval too small for finite speed")
+                length += segment
         previous = (t, x, y)
     if count < 2:
         raise ValueError("Need at least two samples")

@@ -21,6 +21,25 @@ class Port(Model):
     voltage_v: Positive | None = None
     current_a: Positive | None = None
     max_v: Positive | None = None
+    min_v: Positive | None = None
+    protocol: Literal["I2C", "UART", "SPI", "GPIO"] | None = None
+    address: int | None = Field(default=None, strict=True, ge=8, le=119)
+
+    @model_validator(mode="after")
+    def operating_range(self):
+        if self.min_v is not None and (
+            self.kind != "power"
+            or self.direction != "in"
+            or (self.max_v is not None and self.min_v > self.max_v)
+        ):
+            raise ValueError("Use a power input minimum at or below the maximum")
+        if self.protocol and self.kind != "signal":
+            raise ValueError("Protocol requires a signal port")
+        if self.address is not None and (
+            self.protocol != "I2C" or self.direction != "in"
+        ):
+            raise ValueError("Address requires an I2C input")
+        return self
 
 
 class Position(Model):
@@ -88,3 +107,24 @@ class Design(Model):
             if len({i.id for i in items}) != len(items):
                 raise ValueError("Duplicate node or port")
         return self
+
+
+class Provenance(Model):
+    method: Literal["csv", "manual", "marker", "mixed"]
+    reference_m: Positive | None = None
+    span_px: float | None = Field(default=None, strict=True, ge=10, le=1e6)
+    setup: Name | None = None
+
+    @model_validator(mode="after")
+    def calibration(self):
+        for field in (self.reference_m, self.span_px):
+            if (self.method == "csv") != (field is None):
+                raise ValueError(
+                    "Only video trials require reference length and pixel span"
+                )
+        return self
+
+
+class TrialInput(Model):
+    csv: str = Field(max_length=100000)
+    provenance: Provenance

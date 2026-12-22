@@ -47,7 +47,7 @@ def test_evidence_uses_ids_even_for_duplicate_labels():
     run = evaluate(design, False)
     assert run == evaluate(design, False)
     voltage, current = run["findings"][:2]
-    assert voltage["rule_version"] == run["engine"] == "1.1"
+    assert voltage["rule_version"] == run["engine"] == "1.2"
     assert voltage["links"] == [
         {"node": "a", "port": "port"},
         {"node": "b", "port": "port"},
