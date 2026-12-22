@@ -223,3 +223,25 @@ Tests cover managed database access restrictions, competing launchers, two
 saved revisions across browser server restarts, and corrupt imports. The
 installed Chrome workflow was also checked with an isolated managed database.
 The native smoke test checks app and API readiness. Hardware trials remain pending.
+
+## Full workspace recovery
+
+Close the persistent launcher first. From this project directory use new filenames
+and a new directory for every recovery. Keep the original workspace.
+
+    ./BuildCheck backup "$HOME/bench-v1.bcheck"
+    ./BuildCheck check "$HOME/bench-v1.bcheck"
+    ./BuildCheck recover "$HOME/bench-v1.bcheck" "$HOME/bench-recovery"
+    XDG_DATA_HOME="$HOME/bench-recovery" ./BuildCheck --persistent --browser
+
+Check is a read-only dry run. Recovery refuses an existing destination. It creates
+fresh private accounts, inserts the original projects, revisions, catalog and all
+run records including trial samples, then compares every restored document. The
+normal launcher still points at the original workspace. A failed recovery may
+leave an incomplete new directory. Never launch it if verification failed.
+
+This 128 MiB logical backup contains private plaintext. Keep a second copy on
+protected storage. SHA-256 detects damage only. Restore files you trust.
+No passwords, service logs, local videos, uncommitted drafts or system collections
+are included. Broken revision chains, orphan records and unexpected collections
+stop the backup. Open affected projects to reconcile interrupted head updates first.

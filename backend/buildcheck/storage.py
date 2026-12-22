@@ -76,12 +76,12 @@ def initialize(uri, keys):
 
 
 @contextmanager
-def storage():
+def storage(home=None):
     if not BINARY.is_file():
         raise SystemExit(
             "Missing .local/mongod. Use demo mode or install the verified local binary."
         )
-    home = (
+    home = home or (
         Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
         / "BuildCheck"
     )

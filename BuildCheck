@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 export PYTHONPATH="$PWD/backend"
+case "${1:-}" in backup|check|recover) exec .venv/bin/python -m buildcheck.backup "$@" ;; esac
 mode=--demo
 if [ "${1:-}" = "--persistent" ]; then mode=--persistent; shift; fi
 if [ "${1:-}" = "--browser" ]; then
