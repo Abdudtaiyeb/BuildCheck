@@ -1,27 +1,20 @@
-# BuildCheck
+# BuildCheck V2 · Linux release candidate
 
-V1 educational release for Linux x86-64. Local-only. Keep Guide_doc and private data outside Git history.
+Local educational design checks and experiment analysis. See [release checklist](RELEASE_CHECKLIST.md), [acceptance evidence](ACCEPTANCE.md) and [module notes](UPGRADE_PROGRESS.md). Keep private data and Guide_doc outside Git.
 
-## Workspace redesign preview
+## Start here
 
-The source launcher on this branch uses the [new workspace](UPGRADE_PROGRESS.md) after the frontend build. The packaged V1 folder still has the original interface. To try the redesign without opening your saved workspace, run `./BuildCheck --browser` from the repository after building. Demo projects disappear on exit.
-
-For the feature preview, use demo mode or a separate data root. V2 reads V1 records. A V1 binary can reject designs or archives containing new V2 fields. Keep the original workspace separate.
-
-    preview=$(mktemp -d) && XDG_DATA_HOME="$preview" ./BuildCheck --persistent --browser
-
-Keep that temporary directory for the test session only. Use the same XDG_DATA_HOME on restart to reopen the same preview database.
-
-## Quick start on this laptop
-
-The commands below use the source launcher. To use the self-contained application
-folder instead, change to ~/Projects/Buildcheck/dist/linux-v1/BuildCheck and
-run the same ./BuildCheck commands there. Both use the same persistent data
-location. Only one persistent session can run at once. Keep all folder files together.
-See ACCEPTANCE.md for the tested scope and remaining limitations.
+On this laptop, open a terminal in the repository and run the packaged demo.
 
     cd ~/Projects/Buildcheck
-    ./BuildCheck --persistent --browser
+    dist/linux-v2/BuildCheck/BuildCheck
+
+Demo changes disappear on exit. For persistent V2 data use the native window or browser, one at a time.
+
+    dist/linux-v2/BuildCheck/BuildCheck --persistent
+    dist/linux-v2/BuildCheck/BuildCheck --persistent --browser
+
+Keep the whole application folder together. From inside that folder, or from the source root with its built frontend and local Python environment, the equivalent command is `./BuildCheck --persistent --browser`.
 
 Open the complete private terminal link in Chrome. Leave the terminal open.
 Use Ctrl+C to close the API and its own database. For the native window use
@@ -33,13 +26,43 @@ Demo sessions discard all changes on exit and never connect to the real database
 
 storage.py starts .local/mongod with authentication, a dynamic loopback port
 and a private Unix socket. One persistent launcher holds an exclusive lock.
-The persistent workspace is $XDG_DATA_HOME/BuildCheck (normally
-~/.local/share/BuildCheck), outside Git. Protect the entire directory including
+The persistent workspace is $XDG_DATA_HOME/BuildCheck-v2/BuildCheck (normally
+~/.local/share/BuildCheck-v2/BuildCheck), outside Git. Protect the entire directory including
 accounts.json (owner-only generated credentials) and db/. Do not delete either.
 The setup account provisions the app account, which has readWrite on buildcheck.
 File permissions do not encrypt the disk. The app stops only its own child.
 A forced kill can leave the database running. Inspect the private mongod.log
 before recovery. Never terminate unrelated servers or remove MongoDB lock files.
+
+## Upgrade from V1 without replacing it
+
+V2 starts with separate storage. An empty dashboard on first launch is expected. The V1 database stays at its original location. V2 reads older projects. Older programs may reject new fields. Never point V1 at V2 data.
+
+Close both applications first. From the repository root, check the V1 database exists. The commands below create a new private folder, make a V1 logical backup, check it offline, then recover to a new root. Use the same terminal for all steps. Stop if any command fails.
+
+    v1=dist/linux-v1/BuildCheck/BuildCheck
+    v2=dist/linux-v2/BuildCheck/BuildCheck
+    original="${XDG_DATA_HOME:-$HOME/.local/share}/BuildCheck"
+    upgrade=$(mktemp -d "$HOME/BuildCheck-upgrade-XXXXXXXX") &&
+      test -d "$original/db" &&
+      "$v1" backup "$upgrade/original.bcheck" &&
+      "$v2" check "$upgrade/original.bcheck" &&
+      "$v2" recover "$upgrade/original.bcheck" "$upgrade/recovered" &&
+      printf 'Keep this V2 root: %s\n' "$upgrade/recovered" &&
+      XDG_DATA_HOME="$upgrade/recovered" "$v2" --persistent --browser
+
+For later sessions set XDG_DATA_HOME to the printed recovered root for each V2 command, including backup. The default launcher opens the separate default V2 workspace. Compare projects, history and trials before relying on the recovered copy. For a single project, use V1 Export saved project and V2 Import project copy. This omits validation runs and the shared catalog.
+
+**Rollback** — close V2 and run `dist/linux-v1/BuildCheck/BuildCheck --persistent` with the original environment. Changes made in V2 stay in V2. Keep the backup and both workspaces. If you used an earlier source preview sharing V1 storage, preserve a backup and verify it first. Isolation cannot undo changes already saved by a preview.
+
+## Compass on this laptop
+
+Start persistent V2 first. In another terminal, use the installed helper with the V2 path. For a recovered copy replace data_root with the printed recovered root.
+
+    data_root="${XDG_DATA_HOME:-$HOME/.local/share}"
+    XDG_DATA_HOME="$data_root/BuildCheck-v2" "$HOME/.local/bin/buildcheck-compass"
+
+Choose BuildCheck in Compass and connect if prompted. Inspect buildcheck.projects, revisions, runs or components. Close Compass before stopping BuildCheck. The helper requests read-only UI mode and disables its shell. The underlying application account still has write permission. Never share the private connection file or launcher link.
 
 ## Foundation (guides 00 & 01)
 
@@ -61,15 +84,14 @@ Use the recovery procedure below before important changes. Avoid storing critica
 
 ## Checks (guides 02–04)
 
-engine.py checks port endpoints, direction, type, one driver per input, maximum
-voltage and mass budget. Capability tags require physical verification. Rover rolling
-resistance assumes level ground and constant coefficient (mass × 9.80665 × coefficient).
+engine.py checks port endpoints, direction, type, one driver per input, voltage bounds, declared signal protocols, duplicate I²C addresses on the same output and mass budget. Capability tags require physical verification. Rover rolling
+resistance uses the specified incline (level by default) and a constant coefficient.
 POST /api/revisions/{id}/validate analyzes the immutable revision. GET /api/runs/{id}
 retrieves results. POST /api/revisions/{id}/csv accepts a JSON string with header
 t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Measured coordinates and summary metrics persist. No overall safety verdict, network load flow, full dependency analysis,
 general object tracking, raw artifact storage or background jobs yet.
 
-## Desktop browser prototype (guide 05)
+## Desktop browser (guide 05)
 
 The interface is built on this laptop. From the project root run
 
@@ -232,9 +254,9 @@ a declared capability still needs evidence. No combined safety rating is issued.
 | --- | --- | --- |
 | 00 | Local launcher, FastAPI services, React editor, synthetic workflow | Full release acceptance |
 | 01 | Authenticated managed MongoDB, snapshots, conflict repair, catalog, portable copies and verified offline recovery | Encrypted backups and damaged-source repair |
-| 02 | Typed wiring, current, voltage ceiling, mass, capability evidence and status counts | Protocol compatibility, resource and dependency graphs |
+| 02 | Typed wiring, current, voltage bounds, protocol matching, basic I²C conflicts, mass and capability evidence | Electrical signal verification, resource and dependency graphs |
 | 03 | Constant-power phases, battery reserve and limits, INR budget and uphill motion estimates | Complete drivetrain and generation models |
-| 04 | CSV, calibrated manual samples, single green marker, gaps, XY plots and distance comparison | Perspective correction, retained calibration, reference error analysis and physical trials |
+| 04 | CSV, calibrated manual samples, single green marker, gaps, stored scale, XY and speed plots, compatible comparisons | Perspective correction, reference error analysis and physical trials |
 | 05 | Linux folder release, GTK launcher and browser, JSON evidence and portable project import | Standalone installer, formatted reports, broader native workflow testing |
 
 Tests cover managed database access restrictions, competing launchers, two
@@ -247,9 +269,9 @@ The native smoke test checks app and API readiness. Hardware trials remain pendi
 Close the persistent launcher first. From this project directory use new filenames
 and a new directory for every recovery. Keep the original workspace.
 
-    ./BuildCheck backup "$HOME/bench-v1.bcheck"
-    ./BuildCheck check "$HOME/bench-v1.bcheck"
-    ./BuildCheck recover "$HOME/bench-v1.bcheck" "$HOME/bench-recovery"
+    ./BuildCheck backup "$HOME/bench-v2.bcheck"
+    ./BuildCheck check "$HOME/bench-v2.bcheck"
+    ./BuildCheck recover "$HOME/bench-v2.bcheck" "$HOME/bench-recovery"
     XDG_DATA_HOME="$HOME/bench-recovery" ./BuildCheck --persistent --browser
 
 Check is a read-only dry run. Recovery refuses an existing destination. It creates
@@ -292,7 +314,7 @@ build described above, plus the checksum-verified MongoDB archive and binary
 in .local, use the project-only build tool directory.
 
     uv pip install --python .venv/bin/python --target .local/freezer -r scripts/freezer.lock
-    sh scripts/release.sh dist/linux-v1-rebuild
+    sh scripts/release.sh dist/linux-v2-rebuild
 
 Choose an unused destination. The script checks the server binary, freezes
 Python, bundles frontend/dist, copies MongoDB and its notices, and compiles

@@ -1,4 +1,4 @@
-# BuildCheck V1 • local educational release
+# BuildCheck V2 • local Linux release rehearsal
 
 Scope is the tested HP Linux x86-64 laptop. Check marks denote exercised paths.
 Open boxes identify work outside this release. No physical hardware was tested.
@@ -13,14 +13,14 @@ Open boxes identify work outside this release. No physical hardware was tested.
 
 - [x] Private authenticated MongoDB, two revisions across restart, stale and interrupted save handling.
 - [x] Immutable component versions and editable project snapshots.
-- [x] Portable copies, checksum rejection and recovery to a fresh database. Packaged test restored 2 projects, 6 revisions, 7 runs and 1 component. Every document compared before restart.
+- [x] Portable copies, checksum rejection and recovery to a fresh database. Packaged test restored 14 projects, 6 revisions, 12 runs and 1 component. Every document compared before restart.
 - [ ] Encrypted or scheduled backup, raw input archive and recovery of damaged source databases.
 
 ## 02 • Validation
 
-- [x] Port endpoint, direction, type and duplicate driver checks. Maximum voltage, combined current, capability, mass and INR limits with input evidence.
+- [x] Port endpoint, direction, type and duplicate driver checks. Voltage bounds, signal labels, shared-output I²C address conflicts, combined current, capability, mass and INR limits with input evidence.
 - [x] Per-check outcomes and counts. No global safety verdict.
-- [ ] Protocol and bus resource allocation, dependency cycles, exhaustive requirement coverage.
+- [ ] Physical signal verification and multiplexed buses, dependency cycles, exhaustive requirement coverage.
 
 ## 03 • Engineering
 
@@ -31,28 +31,39 @@ Open boxes identify work outside this release. No physical hardware was tested.
 ## 04 • Experiments
 
 - [x] Synthetic CSV, gap handling, 5 m path, manual video scale, 1 m manual path, automatic single green marker and rejection of blank frames.
-- [x] XY plots, trial comparison and retained samples.
-- [ ] Physical rover footage, perspective correction, retained calibration and reference-path error metrics.
+- [x] XY and speed plots, matched trial comparison, coverage, gap table and retained calibration scale.
+- [ ] Physical rover footage, perspective correction and reference-path error metrics.
 
 ## 05 • Integration
 
 - [x] Installed Chrome with isolated profile and persistent data. Refresh, session reentry, graph editing, checks, reports, catalog and import tested.
-- [x] Native demo and restored persistent startup reached authenticated UI. Browser workflows exercised more extensively than native.
+- [x] Native demo exercised creation, save, validation, exact port focus, trial measurement and history. Recovered persistent native startup reached the authenticated UI.
 - [x] PyInstaller folder build with frontend, Python, local MongoDB and GTK launcher. No global installation.
 - [ ] Cross-distribution installer, signed releases, native file dialog acceptance, PDF output and background jobs.
 
 ## Repeat verification from the source root
 
-    .venv/bin/ruff check backend
+    .venv/bin/ruff check backend scripts
+    .venv/bin/ruff format --check backend scripts
+    ./BuildCheck --exercise
+    dist/linux-v2/BuildCheck/BuildCheck --exercise
+    .venv/bin/python scripts/rehearse.py
     .venv/bin/python -m pytest backend -q
     sh scripts/fixtures.sh
     cp scripts/browser-check.mjs .local/browser/check.mjs
     TMPDIR="$PWD/.local/tmp" node .local/browser/check.mjs
     TMPDIR="$PWD/.local/tmp" node .local/browser/check.mjs --release
 
-The release check uses dist/linux-v1/BuildCheck, installed Chrome and a fresh
+The release check uses dist/linux-v2/BuildCheck, installed Chrome and a fresh
 private XDG data root. It leaves synthetic recovery fixtures under the temporary
-directory for inspection. The Python suite passed 24 tests including the optional
+directory for inspection. The Python suite passed 37 tests including the optional
 real MongoDB checks. TestClient emitted a deprecation warning about HTTPX.
 Vite ignored a React Flow client directive during the successful client build.
 These tests do not constitute electrical or mechanical certification.
+
+
+## Cross-version acceptance
+
+scripts/rehearse.py needs both packages. It creates a disposable V1 database, saves a revision, a check and a CSV trial, then validates an actual V1 backup and imports an actual V1 project. It checks the saved V1 evidence remains marked as older, adds V2-only fields and verifies the logical backup is byte-identical after recovery. Existing outputs and destinations, altered bytes, truncated input and malformed headers are rejected. V1 reopens the unchanged original fixture. Missing session and foreign-origin requests return 401 and 403 respectively. The test checks that the HTTP listener closes on shutdown.
+
+Keyboard checks exercise project creation, save, validation, connection creation and exact inspector focus. Reduced motion disables inspector animation. Workspace layout checks cover 1366, 1024, 800 and 390 CSS pixels. Manual screen-reader review and native file-picker, export and video interaction remain open.

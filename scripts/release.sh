@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
-target=${1:-dist/linux-v1}
+target=${1:-dist/linux-v2}
 if [ -e "$target" ]; then echo "Choose a fresh output directory" >&2; exit 1; fi
 test -s frontend/dist/index.html
 test -x .local/mongod
@@ -21,7 +21,7 @@ cp .local/mongod "$out/.local/"
 cc -Wall -O2 scripts/window.c -o "$out/.local/buildcheck-window" $(pkg-config --cflags --libs webkit2gtk-4.1)
 archive=mongodb-linux-x86_64-ubuntu2404-8.0.17
 tar -xzf ".local/$archive.tgz" -C "$out/notices" --strip-components=1 "$archive/LICENSE-Community.txt" "$archive/THIRD-PARTY-NOTICES" "$archive/MPL-2"
-cp README.md "$out/"
+cp README.md UPGRADE_PROGRESS.md RELEASE_CHECKLIST.md "$out/"
 if [ -f ACCEPTANCE.md ]; then cp ACCEPTANCE.md "$out/"; fi
 cat > "$out/BuildCheck" <<'LAUNCH'
 #!/bin/sh
