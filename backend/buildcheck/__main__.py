@@ -1,20 +1,40 @@
 import argparse
 import os
 import secrets
+import signal
 import socket
 import subprocess
 import threading
+from contextlib import ExitStack
 from pathlib import Path
 
 import uvicorn
 from fastapi.staticfiles import StaticFiles
 
 from .main import create_app, local
+from .storage import storage
 
 
 def main():
+    os.umask(0o077)
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    for event in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(event, stop)
+    try:
+        with ExitStack() as stack:
+            launch(stack)
+    except KeyboardInterrupt:
+        pass
+
+
+def launch(stack):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--demo", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--demo", action="store_true")
+    modes.add_argument("--persistent", action="store_true")
     parser.add_argument("--native", action="store_true")
     parser.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -23,6 +43,8 @@ def main():
         import mongomock
 
         app = create_app(mongomock.MongoClient().demo, token, demo=True)
+    elif args.persistent:
+        app = create_app(stack.enter_context(storage()), token)
     else:
         if not all(os.getenv(k) for k in ("BUILDCHECK_USER", "BUILDCHECK_PASSWORD")):
             parser.error(

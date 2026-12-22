@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 export PYTHONPATH="$PWD/backend"
 mode=--demo
-if [ "${1:-}" = "--persistent" ]; then mode=""; shift; fi
+if [ "${1:-}" = "--persistent" ]; then mode=--persistent; shift; fi
 if [ "${1:-}" = "--browser" ]; then
     shift
     exec .venv/bin/python -m buildcheck $mode "$@"

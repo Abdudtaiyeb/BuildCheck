@@ -5,25 +5,33 @@ Linux learning prototype. Local-only. Keep Guide_doc and private data outside Gi
 ## Quick start on this laptop
 
     cd ~/Projects/Buildcheck
-    ./BuildCheck --browser
+    ./BuildCheck --persistent --browser
 
-Open the complete URL from this terminal in Chrome. For a native temporary demo
-run ./BuildCheck instead. This compiles scripts/window.c locally on first use with
-the installed GTK 3 and WebKitGTK 4.1 development libraries. Closing the window
-stops the server. Both shortcuts use .venv. Neither requires MongoDB.
+Open the complete private terminal link in Chrome. Leave the terminal open.
+Use Ctrl+C to close the API and its own database. For the native window use
+`./BuildCheck --persistent` and close the window to stop. Native mode builds
+scripts/window.c locally with GTK 3 and WebKitGTK 4.1 on first use.
 
-For database mode only, configure an authenticated MongoDB and credentials as
-described below, then use ./BuildCheck --persistent --browser or ./BuildCheck --persistent.
-The ignored .local/mongod binary exists for testing. No persistent database,
-service, database user or backup is configured by the launcher.
+For a temporary example use `./BuildCheck --browser` or `./BuildCheck`.
+Demo sessions discard all changes on exit and never connect to the real database.
+
+storage.py starts .local/mongod with authentication, a dynamic loopback port
+and a private Unix socket. One persistent launcher holds an exclusive lock.
+The persistent workspace is $XDG_DATA_HOME/BuildCheck (normally
+~/.local/share/BuildCheck), outside Git. Protect the entire directory including
+accounts.json (owner-only generated credentials) and db/. Do not delete either.
+The setup account provisions the app account, which has readWrite on buildcheck.
+File permissions do not encrypt the disk. The app stops only its own child.
+A forced kill can leave the database running. Inspect the private mongod.log
+before recovery. Never terminate unrelated servers or remove MongoDB lock files.
 
 ## Foundation (guides 00 & 01)
 
 From the root, create a project environment with `python -m venv .venv`, then run
 `uv pip install --python .venv/bin/python -r backend/requirements.lock`.
-Run `.venv/bin/python -m pytest backend`. Tests use isolated mongomock databases.
+Run `.venv/bin/python -m pytest backend`. Tests use isolated mongomock and temporary authenticated MongoDB databases.
 
-For persistent use, supply an authenticated loopback MongoDB on 27017 with a readWrite user scoped to buildcheck.
+For optional external-server mode only, supply an authenticated loopback MongoDB on 27017 with a readWrite user scoped to buildcheck.
 Provide BUILDCHECK_USER and BUILDCHECK_PASSWORD in the process environment privately.
 Run `(cd backend && ../.venv/bin/python -m buildcheck)`. Keep the printed session private.
 API requests require the X-Session header containing the fragment after #.
@@ -42,7 +50,7 @@ voltage and mass budget. Capability tags require physical verification. Rover ro
 resistance assumes level ground and constant coefficient (mass × 9.80665 × coefficient).
 POST /api/revisions/{id}/validate analyzes the immutable revision. GET /api/runs/{id}
 retrieves results. POST /api/revisions/{id}/csv accepts a JSON string with header
-t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Measured coordinates and summary metrics persist. No overall safety verdict, power balance, full dependency analysis,
+t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Measured coordinates and summary metrics persist. No overall safety verdict, network load flow, full dependency analysis,
 general object tracking, raw artifact storage or background jobs yet.
 
 ## Desktop browser prototype (guide 05)
@@ -57,8 +65,7 @@ including the # fragment. If storage is disabled or a tab was closed, paste the
 original URL again. Keep the terminal open and stop with Ctrl+C. Each restart
 gets a different URL. The browser command prints a link and waits for you to open it.
 The server does not run as a background service. Refresh loses unsaved edits.
-Demo data vanishes on exit. The authenticated persistent mode described above
-requires your own running MongoDB. The test server never becomes your project database.
+Demo data vanishes on exit. Managed persistent mode starts MongoDB automatically. The test server never becomes your project database.
 
 Try Create project → Save revision → Run checks. The example deliberately exceeds
 a 5 V limit. Select Supply and change its output to 5 V, save again and rerun.

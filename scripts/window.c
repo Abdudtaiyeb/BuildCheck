@@ -12,7 +12,7 @@ static gboolean timeout(gpointer data) {
 static void inspected(GObject *view, GAsyncResult *res, gpointer data) {
     JSCValue *value = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(view),res,NULL);
     if (value && jsc_value_to_boolean(value)) {
-        g_print("Native window and authenticated demo API ready\n");
+        g_print("Native window and authenticated API ready\n");
         exit_code = 0;
         gtk_main_quit();
     }
@@ -20,7 +20,7 @@ static void inspected(GObject *view, GAsyncResult *res, gpointer data) {
 }
 static gboolean inspect(gpointer data) {
     webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(data),
-        "document.body.innerText.includes('Temporary demo') && !!document.querySelector('button')",
+        "(document.body.innerText.includes('Temporary demo') || document.body.innerText.includes('Local MongoDB')) && !!document.querySelector('button')",
         -1,NULL,NULL,NULL,inspected,NULL);
     return G_SOURCE_CONTINUE;
 }
