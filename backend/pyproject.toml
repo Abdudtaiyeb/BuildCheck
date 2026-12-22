@@ -1,0 +1,11 @@
+[project]
+name = "buildcheck"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["fastapi","pydantic>=2","pymongo>=4","uvicorn"]
+
+[project.optional-dependencies]
+test = ["pytest","httpx","mongomock","ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

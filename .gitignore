@@ -1,0 +1,14 @@
+Guide_doc/
+.venv/
+.env*
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+.local/
+*.log
+*.mp4
+*.csv
+*.pem
+*.key
