@@ -1,24 +1,42 @@
 import chromium from "@sparticuz/chromium";
 import { chromium as pw } from "playwright-core";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+const packaged = process.argv.includes("--release");
+const launch =
+  process.cwd() +
+  (packaged ? "/dist/linux-v1/BuildCheck/BuildCheck" : "/BuildCheck");
+const root = mkdtempSync(tmpdir() + "/bc-");
+const env = { ...process.env, XDG_DATA_HOME: root };
+const mode = packaged ? /Local MongoDB/ : /Temporary demo/;
 const server = spawn(
-  process.cwd() + "/.venv/bin/python",
-  ["-m", "buildcheck", "--demo"],
-  { cwd: "backend", stdio: ["ignore", "pipe", "inherit"] },
+  launch,
+  packaged ? ["--persistent", "--browser"] : ["--browser"],
+  { env, stdio: ["ignore", "pipe", "inherit"] },
 );
+const done = once(server, "exit");
 let browser;
 try {
   const url = (await once(server.stdout, "data"))[0]
     .toString()
     .trim()
     .split(/\s+/)[1];
-  browser = await pw.launch({
-    executablePath: await chromium.executablePath(),
-    args: chromium.args,
-  });
+  browser = await pw.launch(
+    packaged
+      ? {
+          executablePath: "/usr/bin/google-chrome-stable",
+          headless: false,
+          chromiumSandbox: true,
+        }
+      : {
+          executablePath: await chromium.executablePath(),
+          args: chromium.args,
+        },
+  );
   const page = await browser.newPage();
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(10000);
   await page.route("**/*", (route) =>
     route
       .request()
@@ -28,14 +46,14 @@ try {
       : route.abort(),
   );
   await page.goto(url);
-  await page.getByText(/Temporary demo/).waitFor();
+  await page.getByText(mode).waitFor();
   await page.reload();
-  await page.getByText(/Temporary demo/).waitFor();
+  await page.getByText(mode).waitFor();
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await page.getByRole("alert").waitFor();
   await page.goto(url);
-  await page.getByText(/Temporary demo/).waitFor();
+  await page.getByText(mode).waitFor();
   for (const name of ["Create project", "Save revision", "Run checks"])
     await page.getByRole("button", { name }).click();
   await page.getByText(/FAIL.*max_voltage/).waitFor();
@@ -123,6 +141,11 @@ try {
   await page.getByRole("button", { name: /Disconnect Supply/ }).waitFor();
   await page.getByLabel(/supply .V./i).fill("5");
   await page.getByText("Battery and power phases").click();
+  await page.getByText("Design requirements").click();
+  await page.getByLabel("Loaded RPM").fill("60");
+  await page.getByLabel("Wheel radius (m)").fill("0.05");
+  await page.getByLabel("Project budget (INR)").fill("50");
+  await page.getByLabel("Item cost (INR)").fill("75");
   await click("Add battery");
   for (const [i, value] of [10, 8, 2, 4, 5, 0.8, 0.8, 3600, 4, 0].entries())
     await page.locator(".energy input").nth(i).fill(String(value));
@@ -130,6 +153,8 @@ try {
   await click("Run checks");
   await page.getByText(/CONDITIONAL.*battery/).waitFor();
   await page.getByText(/PASS.*max_voltage/).waitFor();
+  await page.getByText(/FAIL.*budget/).waitFor();
+  await page.getByText(/0.3142 m.s/).waitFor();
   await page.getByLabel("Revision history").selectOption({ index: 1 });
   await click("Run checks");
   await page.getByText(/FAIL.*max_voltage/).waitFor();
@@ -168,4 +193,20 @@ try {
 } finally {
   server.kill("SIGINT");
   await browser?.close();
+  await done;
+}
+
+if (packaged) {
+  const file = root + "/workspace.bcheck";
+  const run = (args, home = root) =>
+    execFileSync(launch, args, {
+      env: { ...env, XDG_DATA_HOME: home },
+      stdio: "inherit",
+      timeout: 60000,
+    });
+  run(["backup", file]);
+  run(["check", file]);
+  run(["recover", file, root + "/recovered"]);
+  run(["--persistent", "--smoke"], root + "/recovered");
+  console.log("Packaged backup, check, recovery and native relaunch passed");
 }

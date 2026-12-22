@@ -1,8 +1,14 @@
 # BuildCheck
 
-Linux learning prototype. Local-only. Keep Guide_doc and private data outside Git history.
+V1 educational release for Linux x86-64. Local-only. Keep Guide_doc and private data outside Git history.
 
 ## Quick start on this laptop
+
+The commands below use the source launcher. To use the self-contained application
+folder instead, change to ~/Projects/Buildcheck/dist/linux-v1/BuildCheck and
+run the same ./BuildCheck commands there. Both use the same persistent data
+location. Only one persistent session can run at once. Keep all folder files together.
+See ACCEPTANCE.md for the tested scope and remaining limitations.
 
     cd ~/Projects/Buildcheck
     ./BuildCheck --persistent --browser
@@ -41,7 +47,7 @@ repo.py inserts immutable snapshots then conditionally advances the project head
 A stale editor gets HTTP 409. The unique revision insert is the commit point. If a process stops before updating
 the head, reopening or saving repairs that pointer using the matching parent and
 next number. A timed-out save may have succeeded. Reopen before retrying.
-Whole-database backups and catalog versioning are outstanding. Avoid storing critical data.
+Use the recovery procedure below before important changes. Avoid storing critical data.
 
 ## Checks (guides 02–04)
 
@@ -143,9 +149,7 @@ are involved. It requires the local tools above, which are outside Git.
 
 ## Remaining release work
 
-The workshop is a learning build. Standalone installers, full catalog and
-requirement management, peak power and detailed runtime models,
-independent physical trials, formatted PDF reports and verified backups remain open.
+See ACCEPTANCE.md for exercised paths and deferred items. No physical trials have been performed.
 
 ## Evidence export
 
@@ -213,11 +217,11 @@ a declared capability still needs evidence. No combined safety rating is issued.
 | Guide | Implemented | Still open |
 | --- | --- | --- |
 | 00 | Local launcher, FastAPI services, React editor, synthetic workflow | Full release acceptance |
-| 01 | Authenticated managed MongoDB, snapshots, conflict repair, checked portable copies | Versioned shared catalog, whole-database disaster recovery |
+| 01 | Authenticated managed MongoDB, snapshots, conflict repair, catalog, portable copies and verified offline recovery | Encrypted backups and damaged-source repair |
 | 02 | Typed wiring, current, voltage ceiling, mass, capability evidence and status counts | Protocol compatibility, resource and dependency graphs |
-| 03 | Constant-power phases, battery reserve and limits, level-ground rolling estimate | Cost budgets, complete drivetrain and generation models |
+| 03 | Constant-power phases, battery reserve and limits, INR budget and uphill motion estimates | Complete drivetrain and generation models |
 | 04 | CSV, calibrated manual samples, single green marker, gaps, XY plots and distance comparison | Perspective correction, retained calibration, reference error analysis and physical trials |
-| 05 | Native GTK launcher and browser, JSON evidence and portable project import | Standalone installer, formatted reports, broader native workflow testing |
+| 05 | Linux folder release, GTK launcher and browser, JSON evidence and portable project import | Standalone installer, formatted reports, broader native workflow testing |
 
 Tests cover managed database access restrictions, competing launchers, two
 saved revisions across browser server restarts, and corrupt imports. The
@@ -265,3 +269,22 @@ rolling coefficient. Speed is 2π × radius × RPM / 60. Total wheel torque is
 radius × mass × gravity × (rolling coefficient × cos θ + sin θ).
 Blank incline assumes level ground. These conditional estimates exclude slip,
 acceleration and drivetrain losses. They cannot establish actual climbing ability.
+
+
+## Rebuild the local application folder
+
+From the source root with the pinned Python dependencies and frontend production
+build described above, plus the checksum-verified MongoDB archive and binary
+in .local, use the project-only build tool directory.
+
+    uv pip install --python .venv/bin/python --target .local/freezer -r scripts/freezer.lock
+    sh scripts/release.sh dist/linux-v1-rebuild
+
+Choose an unused destination. The script checks the server binary, freezes
+Python, bundles frontend/dist, copies MongoDB and its notices, and compiles
+the GTK shell. Use the executable BuildCheck inside the resulting BuildCheck
+folder. Building needs a C compiler, pkg-config and WebKitGTK 4.1 development
+files. The executable needs compatible Linux host libraries. Native mode needs
+GTK 3 and WebKitGTK 4.1. The folder is for local use on this laptop. It is
+neither a cross-platform installer nor a byte-identical build guarantee.
+No user database or credentials are packaged.
