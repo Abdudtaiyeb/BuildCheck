@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export PYTHONPATH="$PWD/backend"
+mode=--demo
+if [ "${1:-}" = "--persistent" ]; then mode=""; shift; fi
+if [ "${1:-}" = "--browser" ]; then
+    shift
+    exec .venv/bin/python -m buildcheck $mode "$@"
+fi
+if [ ! -x .local/buildcheck-window ] || [ scripts/window.c -nt .local/buildcheck-window ]; then
+    mkdir -p .local
+    cc -Wall -O2 scripts/window.c -o .local/buildcheck-window $(pkg-config --cflags --libs webkit2gtk-4.1)
+fi
+exec .venv/bin/python -m buildcheck $mode --native "$@"

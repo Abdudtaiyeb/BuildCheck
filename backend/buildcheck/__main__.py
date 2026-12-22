@@ -65,7 +65,10 @@ def main():
                     check=True,
                 )
             else:
-                print(f"Open {url}", flush=True)
+                print(
+                    f"Open {url}\nCopy the entire link including #. Keep this terminal open. Ctrl+C stops the server.",
+                    flush=True,
+                )
                 while thread.is_alive():
                     thread.join(0.5)
         except KeyboardInterrupt:

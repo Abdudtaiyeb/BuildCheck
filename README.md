@@ -2,6 +2,21 @@
 
 Linux learning prototype. Local-only. Keep Guide_doc and private data outside Git history.
 
+## Quick start on this laptop
+
+    cd ~/Projects/Buildcheck
+    ./BuildCheck --browser
+
+Open the complete URL from this terminal in Chrome. For a native temporary demo
+run ./BuildCheck instead. This compiles scripts/window.c locally on first use with
+the installed GTK 3 and WebKitGTK 4.1 development libraries. Closing the window
+stops the server. Both shortcuts use .venv. Neither requires MongoDB.
+
+For database mode only, configure an authenticated MongoDB and credentials as
+described below, then use ./BuildCheck --persistent --browser or ./BuildCheck --persistent.
+The ignored .local/mongod binary exists for testing. No persistent database,
+service, database user or backup is configured by the launcher.
+
 ## Foundation (guides 00 & 01)
 
 From the root, create a project environment with `python -m venv .venv`, then run
@@ -28,7 +43,7 @@ resistance assumes level ground and constant coefficient (mass × 9.80665 × coe
 POST /api/revisions/{id}/validate analyzes the immutable revision. GET /api/runs/{id}
 retrieves results. POST /api/revisions/{id}/csv accepts a JSON string with header
 t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Measured coordinates and summary metrics persist. No overall safety verdict, power balance, full dependency analysis,
-automatic marker tracking, raw artifact storage or background jobs yet.
+general object tracking, raw artifact storage or background jobs yet.
 
 ## Desktop browser prototype (guide 05)
 
@@ -37,7 +52,11 @@ The interface is built on this laptop. From the project root run
     PYTHONPATH=backend .venv/bin/python -m buildcheck --demo
 
 Open the full printed link. The token is cleared from the address bar and kept
-in memory only. Reopen the original link after refreshing. Stop with Ctrl+C.
+in tab-scoped sessionStorage so refresh works. Copy the entire private URL
+including the # fragment. If storage is disabled or a tab was closed, paste the
+original URL again. Keep the terminal open and stop with Ctrl+C. Each restart
+gets a different URL. The browser command prints a link and waits for you to open it.
+The server does not run as a background service. Refresh loses unsaved edits.
 Demo data vanishes on exit. The authenticated persistent mode described above
 requires your own running MongoDB. The test server never becomes your project database.
 
@@ -118,8 +137,8 @@ are involved. It requires the local tools above, which are outside Git.
 
 ## Remaining release work
 
-The browser workshop is a learning build. Native packaging, full catalog and
-requirement management, power and runtime models, calibrated automatic tracking,
+The workshop is a learning build. Standalone installers, full catalog and
+requirement management, peak power and detailed runtime models,
 independent physical trials, formatted PDF reports and verified backups remain open.
 
 ## Evidence export
@@ -140,7 +159,7 @@ power or energy is FAIL. Sufficient averages are CONDITIONAL. This is independen
 of the wiring graph. Peak transients, battery chemistry, temperature and aging
 are outside the model. Loads and generation are supplied by the user.
 
-## Automatic calibration workflow
+## Automatic tracking after manual calibration
 
 In Measure from video, load a short overhead recording of a single bright green
 marker on a plain contrasting surface. Set the scale manually with two known marks.

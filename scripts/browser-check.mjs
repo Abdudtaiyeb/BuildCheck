@@ -9,7 +9,10 @@ const server = spawn(
 );
 let browser;
 try {
-  const url = (await once(server.stdout, "data"))[0].toString().trim().slice(5);
+  const url = (await once(server.stdout, "data"))[0]
+    .toString()
+    .trim()
+    .split(/\s+/)[1];
   browser = await pw.launch({
     executablePath: await chromium.executablePath(),
     args: chromium.args,
@@ -25,6 +28,14 @@ try {
       : route.abort(),
   );
   await page.goto(url);
+  await page.getByText(/Temporary demo/).waitFor();
+  await page.reload();
+  await page.getByText(/Temporary demo/).waitFor();
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await page.getByRole("alert").waitFor();
+  await page.goto(url);
+  await page.getByText(/Temporary demo/).waitFor();
   for (const name of ["Create project", "Save revision", "Run checks"])
     await page.getByRole("button", { name }).click();
   await page.getByText(/FAIL.*max_voltage/).waitFor();

@@ -3,7 +3,19 @@ import { Editor } from "./Editor";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-const session = location.hash.slice(1);
+// Keep authentication scoped to this tab and loopback origin across refreshes.
+const key = "buildcheck-session";
+let session = location.hash.slice(1);
+try {
+  if (session) sessionStorage.setItem(key, session);
+  else session = sessionStorage.getItem(key) ?? "";
+} catch {
+  /* Storage may be disabled. The original fragment still works. */
+}
+window.addEventListener("hashchange", () => {
+  // Navigating to the same launch link changes only the fragment.
+  if (location.hash.length > 1) location.reload();
+});
 history.replaceState(null, "", "/");
 async function request(path: string, data?: unknown) {
   const r = await fetch("/api/" + path, {
@@ -12,6 +24,10 @@ async function request(path: string, data?: unknown) {
     body: JSON.stringify(data),
   });
   const value = await r.json();
+  if (r.status === 401)
+    throw Error(
+      "Session expired. Open the complete current terminal link, including # and the text after it.",
+    );
   if (!r.ok)
     throw Error(
       Array.isArray(value.detail)
@@ -103,7 +119,9 @@ function App() {
   useEffect(() => {
     act(async () => {
       if (!session)
-        throw Error("Open the full session link printed at launch.");
+        throw Error(
+          "Open the complete terminal link, including # and the text after it. Leave the terminal running.",
+        );
       setMode((await request("health")).mode);
       await refresh();
     });
