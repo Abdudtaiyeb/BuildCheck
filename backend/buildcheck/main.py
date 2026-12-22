@@ -10,6 +10,7 @@ from pymongo.errors import PyMongoError
 
 from .engine import analyze, evaluate
 from .models import Design, Project
+from .portable import Archive, export_project, restore
 from .repo import Conflict, Missing, Repo, TooLarge, record
 
 
@@ -38,7 +39,7 @@ def create_app(db, token, demo=False):
     for error, status, message in [
         (Missing, 404, "Missing record"),
         (Conflict, 409, "Revision conflict. Reopen project."),
-        (TooLarge, 413, "Revision too large"),
+        (TooLarge, 413, "Revision or project archive exceeds limits"),
         (PyMongoError, 503, "Database unavailable"),
     ]:
         app.add_exception_handler(error, handler(status, message))
@@ -50,6 +51,25 @@ def create_app(db, token, demo=False):
             "ready": True,
             "mode": "Temporary demo · data lost on exit" if demo else "Local MongoDB",
         }
+
+    @app.get("/api/projects/{key}/export")
+    def export(key: UUID):
+        try:
+            return export_project(Repo(db), key)
+        except ValueError as exc:
+            raise HTTPException(
+                422,
+                "Unable to export incomplete history or a legacy trial without samples",
+            ) from exc
+
+    @app.post("/api/import", status_code=201)
+    def import_copy(data: Archive):
+        try:
+            return restore(Repo(db), data)
+        except (ValueError, csv.Error, OverflowError) as exc:
+            raise HTTPException(
+                422, "Invalid project file, checksum or trial data"
+            ) from exc
 
     @app.post("/api/projects", status_code=201)
     def create(data: Project):

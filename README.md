@@ -178,3 +178,20 @@ trace. The checks are heuristic. Similar objects can merge, fast motion can be
 missed, and seek times can differ from actual frame times. No physical validation.
 Run sh scripts/fixtures.sh to create all three synthetic browser test clips.
 Each launch now reserves a free loopback port, so another session can stay open.
+
+## Portable projects
+
+Save edits first. Export saved project downloads the full design history through
+the current head, including measured XY samples. Import project copy checks a
+SHA-256 checksum and validates each design and trial before creating a separate
+project. The checksum catches accidental edits and cannot establish authorship.
+Use trusted files. Project exports are plaintext. Store copies privately.
+
+New IDs and timestamps are assigned. Trial metrics are recomputed. Re-run checks
+to get current findings. Previous validation reports, original videos, calibration,
+credentials and unsaved changes are excluded. Export per-run reports separately.
+Legacy trials without samples cannot be exported. Maximum 500 revisions, 500
+trials per revision, 2,000 trials overall, 12 MiB payload plus record limits.
+Avoid simultaneous writes while exporting. Interrupted import can leave unlinked
+records. Existing projects stay unchanged. This is project transfer only. Full
+database backup and disaster recovery remain outside this tool.

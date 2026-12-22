@@ -141,12 +141,15 @@ function App() {
     const report = await request(
       "projects/" + project._id + "/reports/" + result._id,
     );
+    saveFile(report, "buildcheck-" + result._id + ".json");
+  }
+  function saveFile(report: unknown, name: string) {
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "buildcheck-" + result._id + ".json";
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -195,6 +198,35 @@ function App() {
           >
             + Create project
           </button>
+          <details>
+            <summary>Import project copy</summary>
+            <p>
+              Choose a BuildCheck project file. Existing projects stay
+              unchanged.
+            </p>
+            <input
+              aria-label="Import project file"
+              type="file"
+              accept=".json"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file || !discard()) return;
+                act(async () => {
+                  if (file.size > 26 * 1024 * 1024)
+                    throw Error("File exceeds 26 MiB");
+                  const data = JSON.parse(await file.text());
+                  if (
+                    typeof data?.payload !== "string" ||
+                    typeof data?.sha256 !== "string"
+                  )
+                    throw Error("Choose a project export, not a run report.");
+                  await open(await request("import", data));
+                  await refresh();
+                });
+              }}
+            />
+          </details>
           <hr />
           {projects.map((p) => (
             <button
@@ -272,6 +304,23 @@ function App() {
                 rover={project.domain === "rover"}
               />
               <button onClick={() => act(save)}>Save revision</button>
+              <button
+                disabled={!project.head || dirty}
+                className="link"
+                onClick={() =>
+                  act(async () =>
+                    saveFile(
+                      await request("projects/" + project._id + "/export"),
+                      "project-" + project._id + ".json",
+                    ),
+                  )
+                }
+              >
+                Export saved project
+              </button>
+              <small>
+                All saved revisions and XY trials. Save edits before export.
+              </small>
             </section>
             <section>
               <small>02　/　EVIDENCE</small>

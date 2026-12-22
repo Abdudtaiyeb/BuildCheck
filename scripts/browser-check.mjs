@@ -140,6 +140,23 @@ try {
   await click("Save revision");
   await page.getByText("Encoder", { exact: true }).first().waitFor();
   console.log("Editor, connection, revision and CSV checks passed");
+  const exportEvent = page.waitForEvent("download");
+  await click("Export saved project");
+  const archive = await exportEvent;
+  await page.getByText("Import project copy").click();
+  await page
+    .getByLabel("Import project file")
+    .setInputFiles({
+      name: "project.json",
+      mimeType: "application/json",
+      buffer: await readFile(await archive.path()),
+    });
+  await page.getByRole("heading", { name: "Bench rover (copy)" }).waitFor();
+  if (
+    (await page.getByLabel("Revision history").locator("option").count()) !== 3
+  )
+    throw Error("Missing copied history");
+  console.log("Export and non-destructive import passed");
 } finally {
   server.kill("SIGINT");
   await browser?.close();
