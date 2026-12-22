@@ -1,0 +1,119 @@
+"""Pure checks on a single saved snapshot. SI units throughout."""
+
+import csv, io, math
+from .models import Design
+
+
+def evaluate(design: Design, rover: bool):
+    findings = []
+
+    def note(rule, status, evidence):
+        findings.append(dict(rule=rule, status=status, evidence=evidence))
+
+    ports = {(n.id, p.id): p for n in design.nodes for p in n.ports}
+    connected = set()
+    if not design.nodes:
+        note("graph", "UNKNOWN", "Add components")
+    for i, e in enumerate(design.connections):
+        source = (e.source.node, e.source.port)
+        target = (e.target.node, e.target.port)
+        a, b = ports.get(source), ports.get(target)
+        label = f"connection {i + 1}"
+        if (
+            not a
+            or not b
+            or source[0] == target[0]
+            or (a.direction, b.direction) != ("out", "in")
+            or a.kind != b.kind
+        ):
+            note("wiring", "FAIL", label + ": check endpoints, direction and kind")
+            continue
+        if target in connected:
+            note("wiring", "FAIL", label + ": input already connected")
+            continue
+        connected.add(target)
+        if a.kind == "power":
+            if a.voltage_v is None or b.max_v is None:
+                note(
+                    "max_voltage",
+                    "UNKNOWN",
+                    label + ": supply voltage and input ceiling required",
+                )
+            else:
+                note(
+                    "max_voltage",
+                    "FAIL" if a.voltage_v > b.max_v else "PASS",
+                    f"{label}: {a.voltage_v:g} V against {b.max_v:g} V maximum",
+                )
+    for key, p in ports.items():
+        if p.direction == "in" and key not in connected:
+            note("wiring", "UNKNOWN", f"Unconnected input {key}")
+    tags = {c for n in design.nodes for c in n.capabilities}
+    for tag in design.required_capabilities:
+        note(
+            "capability",
+            "TEST_REQUIRED" if tag in tags else "FAIL",
+            tag + (": verify physically" if tag in tags else ": missing"),
+        )
+    mass = (
+        math.fsum(n.mass_kg for n in design.nodes)
+        if design.nodes and all(n.mass_kg for n in design.nodes)
+        else None
+    )
+    metrics = {"mass_kg": mass}
+    if mass is None:
+        note("mass", "UNKNOWN", "Enter all component masses")
+    elif design.mass_limit_kg:
+        note(
+            "mass",
+            "PASS" if mass <= design.mass_limit_kg else "FAIL",
+            f"{mass:g} kg against {design.mass_limit_kg:g} kg limit",
+        )
+    if rover:
+        c = design.rolling_coefficient
+        metrics["rolling_force_n"] = mass * 9.80665 * c if mass and c else None
+        if not (mass and c):
+            note(
+                "rolling",
+                "UNKNOWN",
+                "Level ground estimate requires mass and rolling coefficient",
+            )
+    return dict(engine="0.1", metrics=metrics, findings=findings)
+
+
+def analyze(raw):
+    rows = csv.reader(io.StringIO(raw), strict=True)
+    if next(rows, None) != ["t_s", "x_m", "y_m"]:
+        raise ValueError("Expected t_s,x_m,y_m")
+    previous = None
+    length = elapsed = missing = 0.0
+    count = 0
+    for count, row in enumerate(rows, 1):
+        try:
+            t, x, y = map(float, row)
+            if (
+                not all(math.isfinite(v) and abs(v) <= 1e9 for v in (t, x, y))
+                or t < 0
+                or (previous and t <= previous[0])
+            ):
+                raise ValueError
+        except ValueError:
+            raise ValueError(
+                f"Invalid coordinates or timestamp at row {count + 1}"
+            ) from None
+        if previous:
+            dt = t - previous[0]
+            if dt > 1:
+                missing += dt
+            else:
+                elapsed += dt
+                length += math.hypot(x - previous[1], y - previous[2])
+        previous = (t, x, y)
+    if count < 2:
+        raise ValueError("Need at least two samples")
+    return dict(
+        samples=count,
+        distance_m=length if elapsed else None,
+        observed_s=elapsed,
+        gap_s=missing,
+    )

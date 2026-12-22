@@ -1,3 +1,7 @@
+import csv
+from fastapi import Body, HTTPException
+from .engine import evaluate, analyze
+from .repo import record
 import os, secrets
 from uuid import UUID
 from fastapi import FastAPI, Request, Query
@@ -66,6 +70,33 @@ def create_app(db, token):
     @app.get("/api/revisions/{key}")
     def revision(key: UUID):
         return Repo(db).get("revisions", key)
+
+    @app.post("/api/revisions/{key}/validate")
+    def validate(key: UUID):
+        repo = Repo(db)
+        rev = repo.get("revisions", key)
+        project = repo.get("projects", rev["project_id"])
+        design = Design(expected_head=rev["parent"], **rev["design"])
+        run = record(
+            revision_id=str(key), **evaluate(design, project["domain"] == "rover")
+        )
+        db.runs.insert_one(run)
+        return run
+
+    @app.get("/api/runs/{key}")
+    def run(key: UUID):
+        return Repo(db).get("runs", key)
+
+    @app.post("/api/revisions/{key}/csv")
+    def experiment(key: UUID, raw: str = Body(max_length=100000)):
+        Repo(db).get("revisions", key)
+        try:
+            result = analyze(raw)
+        except (ValueError, csv.Error) as exc:
+            raise HTTPException(422, str(exc)) from None
+        run = record(revision_id=str(key), **result)
+        db.runs.insert_one(run)
+        return run
 
     return app
 

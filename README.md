@@ -18,3 +18,14 @@ repo.py inserts immutable snapshots then conditionally advances the project head
 A stale editor gets HTTP 409. A crash between insert and head update can strand a revision and
 block further saves. Reconciliation, backup and restore, authenticated database restart testing
 and catalog versioning are outstanding. Avoid storing critical data.
+
+## Checks (guides 02–04)
+
+engine.py checks port endpoints, direction, type, one driver per input, maximum
+voltage and mass budget. Capability tags require physical verification. Rover rolling
+resistance assumes level ground and constant coefficient (mass × 9.80665 × coefficient).
+POST /api/revisions/{id}/validate analyzes the immutable revision. GET /api/runs/{id}
+retrieves results. POST /api/revisions/{id}/csv accepts a JSON string with header
+t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Only summary
+metrics persist. No overall safety verdict, power balance, full dependency analysis,
+calibrated video, trial comparison, artifact storage or background jobs yet.

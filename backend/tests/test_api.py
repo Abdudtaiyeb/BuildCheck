@@ -39,3 +39,41 @@ def test_guard(api):
             403,
         )
     assert api.post("/api/projects", json={"name": " "}).status_code == 422
+
+
+def test_saved_analysis(api):
+    key = api.post("/api/projects", json={"name": "Cart", "domain": "rover"}).json()[
+        "_id"
+    ]
+    nodes = [
+        dict(
+            id="a",
+            label="Source",
+            mass_kg=1,
+            ports=[dict(id="p", kind="power", direction="out", voltage_v=9)],
+        ),
+        dict(
+            id="b",
+            label="Sensor",
+            mass_kg=1,
+            ports=[dict(id="p", kind="power", direction="in", max_v=5)],
+        ),
+    ]
+    data = dict(
+        expected_head=None,
+        nodes=nodes,
+        connections=[
+            dict(source=dict(node="a", port="p"), target=dict(node="b", port="p"))
+        ],
+        rolling_coefficient=0.1,
+    )
+    rev = api.post(f"/api/projects/{key}/revisions", json=data).json()["_id"]
+    path = "/api/revisions/" + rev
+    run = api.post(path + "/validate").json()
+    assert run["metrics"]["rolling_force_n"] == pytest.approx(1.96133)
+    assert run["findings"][0]["status"] == "FAIL"
+    assert api.get("/api/runs/" + run["_id"]).json() == run
+    assert (
+        api.post(path + "/csv", json="t_s,x_m,y_m\n0,1,2\n1,4,6").json()["distance_m"]
+        == 5
+    )
