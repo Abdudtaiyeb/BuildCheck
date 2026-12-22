@@ -1,5 +1,9 @@
 import argparse
+import os
 import secrets
+import socket
+import subprocess
+import threading
 from pathlib import Path
 
 import uvicorn
@@ -11,6 +15,8 @@ from .main import create_app, local
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--demo", action="store_true")
+    parser.add_argument("--native", action="store_true")
+    parser.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     token = secrets.token_urlsafe(32)
     if args.demo:
@@ -18,12 +24,55 @@ def main():
 
         app = create_app(mongomock.MongoClient().demo, token, demo=True)
     else:
+        if not all(os.getenv(k) for k in ("BUILDCHECK_USER", "BUILDCHECK_PASSWORD")):
+            parser.error(
+                "Set local database credentials or specify --demo for temporary storage."
+            )
         app = local(token)
-    dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    root = Path(__file__).resolve().parents[2]
+    dist = root / "frontend" / "dist"
     if dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True))
-    print(f"Open http://127.0.0.1:8765/#{token}", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=8765, access_log=False)
+    elif args.native:
+        parser.error("Build frontend/dist first")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        app.state.host = f"127.0.0.1:{port}"
+        url = f"http://{app.state.host}/#{token}"
+        server = uvicorn.Server(
+            uvicorn.Config(app, host="127.0.0.1", port=port, access_log=False)
+        )
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]})
+        thread.start()
+        try:
+            while not server.started:
+                thread.join(0.05)
+                if not thread.is_alive():
+                    raise SystemExit("Failed to start")
+            if args.native:
+                shell = root / ".local" / "buildcheck-window"
+                env = {
+                    k: v
+                    for k, v in os.environ.items()
+                    if not k.startswith("BUILDCHECK_")
+                }
+                subprocess.run(
+                    [shell, *(["--smoke"] if args.smoke else [])],
+                    input=url + "\n",
+                    text=True,
+                    env=env,
+                    check=True,
+                )
+            else:
+                print(f"Open {url}", flush=True)
+                while thread.is_alive():
+                    thread.join(0.5)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.should_exit = True
+            thread.join()
 
 
 if __name__ == "__main__":

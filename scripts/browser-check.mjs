@@ -17,7 +17,10 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
   await page.route("**/*", (route) =>
-    route.request().url().startsWith("http://127.0.0.1:8765/")
+    route
+      .request()
+      .url()
+      .startsWith(new URL(url).origin + "/")
       ? route.continue()
       : route.abort(),
   );
@@ -61,6 +64,32 @@ try {
   await page.getByText(/Distance change: -4.000/).waitFor();
   console.log("Video calibration and trial comparison passed");
   const click = (name) => page.getByRole("button", { name }).click();
+  for (const clip of ["blank", "marker"]) {
+    await page
+      .getByLabel("Local video")
+      .setInputFiles(".local/" + clip + ".webm");
+    await page.waitForFunction(
+      () => document.querySelector("video")?.readyState >= 2,
+    );
+    await point(20, 20);
+    await point(70, 20);
+    await click("Track green marker");
+    if (clip === "blank") {
+      await page.getByText(/No automatic samples accepted/).waitFor();
+      continue;
+    }
+    await page.getByText(/Samples: 10 /).waitFor();
+    await click("Use video samples");
+    const rows = (await page.getByLabel("CSV", { exact: true }).inputValue())
+      .split("\n")
+      .slice(1)
+      .map((row) => row.split(",").map(Number));
+    const width = await video.evaluate((v) => v.getBoundingClientRect().width);
+    const measured = rows.at(-1)[1] - rows[0][1];
+    if (Math.abs(measured - (90 * width) / 320 / 50) > 0.12)
+      throw Error("Inaccurate marker displacement " + measured);
+    console.log("Automatic marker and rejection checks passed");
+  }
   await click(/Disconnect Supply/);
   const wire = async () => {
     await page.locator(".canvas").scrollIntoViewIfNeeded();
@@ -82,8 +111,13 @@ try {
   await wire();
   await page.getByRole("button", { name: /Disconnect Supply/ }).waitFor();
   await page.getByLabel(/supply .V./i).fill("5");
+  await page.getByText("Battery and power phases").click();
+  await click("Add battery");
+  for (const [i, value] of [10, 8, 2, 4, 5, 0.8, 0.8, 3600, 4, 0].entries())
+    await page.locator(".energy input").nth(i).fill(String(value));
   await click("Save revision");
   await click("Run checks");
+  await page.getByText(/CONDITIONAL.*battery/).waitFor();
   await page.getByText(/PASS.*max_voltage/).waitFor();
   await page.getByLabel("Revision history").selectOption({ index: 1 });
   await click("Run checks");
@@ -96,6 +130,6 @@ try {
   await page.getByText("Encoder", { exact: true }).first().waitFor();
   console.log("Editor, connection, revision and CSV checks passed");
 } finally {
-  server.kill();
+  server.kill("SIGINT");
   await browser?.close();
 }

@@ -20,7 +20,8 @@ def create_app(db, token, demo=False):
     async def guard(request: Request, call_next):
         host = request.headers.get("host")
         origin = request.headers.get("origin")
-        if host != "127.0.0.1:8765" or origin not in (None, "http://127.0.0.1:8765"):
+        expected = getattr(app.state, "host", "127.0.0.1:8765")
+        if host != expected or origin not in (None, "http://" + expected):
             return JSONResponse({"detail": "Invalid host or origin"}, 403)
         if request.url.path.startswith("/api/") and not secrets.compare_digest(
             request.headers.get("x-session", "").encode(), token.encode()

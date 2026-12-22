@@ -139,3 +139,16 @@ by storage room, charge power and losses. Missing inputs are UNKNOWN. Inadequate
 power or energy is FAIL. Sufficient averages are CONDITIONAL. This is independent
 of the wiring graph. Peak transients, battery chemistry, temperature and aging
 are outside the model. Loads and generation are supplied by the user.
+
+## Automatic calibration workflow
+
+In Measure from video, load a short overhead recording of a single bright green
+marker on a plain contrasting surface. Set the scale manually with two known marks.
+Before clicking any trajectory points, choose Track green marker. The local browser
+samples at 0.2 s intervals for up to 30 s (maximum 2,073,600 pixels per frame).
+Review the dots before transferring them with Use video samples and Measure path.
+Missing, edge-clipped, poorly shaped and inconsistent detections reject the whole
+trace. The checks are heuristic. Similar objects can merge, fast motion can be
+missed, and seek times can differ from actual frame times. No physical validation.
+Run sh scripts/fixtures.sh to create all three synthetic browser test clips.
+Each launch now reserves a free loopback port, so another session can stay open.

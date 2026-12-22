@@ -1,3 +1,4 @@
+import { track } from "./marker";
 import { useEffect, useState, useRef } from "react";
 type Point = { x: number; y: number; t: number };
 type Sample = [number, number, number];
@@ -43,6 +44,9 @@ export function Trace({ rows }: { rows: Sample[] }) {
 }
 
 export function Trial({ load }: { load: (s: string) => void }) {
+  const [running, run] = useState(false);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
   const [src, setSrc] = useState("");
   const [points, set] = useState<Point[]>([]);
   const [length, change] = useState("1");
@@ -58,7 +62,22 @@ export function Trial({ load }: { load: (s: string) => void }) {
   const distance = b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   const scale = Number(length) / distance;
   const valid = distance >= 10 && Number.isFinite(scale) && scale > 0;
+  async function automatic() {
+    const controller = new AbortController();
+    abort.current = controller;
+    run(true);
+    warn("");
+    try {
+      const found = await track(video.current!, controller.signal);
+      set([a, b, ...found]);
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      run(false);
+    }
+  }
   function mark(e: React.MouseEvent<HTMLVideoElement>) {
+    if (running) return;
     const v = e.currentTarget,
       box = v.getBoundingClientRect();
     if (!v.paused || v.seeking || v.readyState < 2)
@@ -105,6 +124,7 @@ export function Trial({ load }: { load: (s: string) => void }) {
         </p>
         <input
           type="file"
+          disabled={running}
           aria-label="Local video"
           accept="video/webm,video/mp4"
           onChange={(e) => {
@@ -125,6 +145,7 @@ export function Trial({ load }: { load: (s: string) => void }) {
             <label>
               Reference length (m)
               <input
+                disabled={running}
                 type="number"
                 step="any"
                 value={length}
@@ -155,6 +176,7 @@ export function Trial({ load }: { load: (s: string) => void }) {
             <label>
               Seek (s)
               <input
+                disabled={running}
                 type="number"
                 min="0"
                 step="0.1"
@@ -179,7 +201,24 @@ export function Trial({ load }: { load: (s: string) => void }) {
                     ? scale.toPrecision(4) + " m/px"
                     : "Check reference length")}
             </p>
+            <p>
+              Optional: one bright green dot on a plain background, overhead
+              clip ≤ 30 s. Samples every 0.2 s. Review the overlay before use.
+            </p>
+            {running ? (
+              <button onClick={() => abort.current?.abort()}>
+                Cancel tracking
+              </button>
+            ) : (
+              <button
+                disabled={!valid || points.length !== 2}
+                onClick={automatic}
+              >
+                Track green marker
+              </button>
+            )}
             <button
+              disabled={running}
               className="link"
               onClick={() => {
                 set(points.slice(0, -1));
