@@ -8,7 +8,7 @@ const packaged = process.argv.includes("--release");
 const persistent = packaged || process.argv.includes("--persistent");
 const launch =
   process.cwd() +
-  (packaged ? "/dist/linux-v1/BuildCheck/BuildCheck" : "/BuildCheck");
+  (packaged ? "/dist/linux-v2/BuildCheck/BuildCheck" : "/BuildCheck");
 const root = mkdtempSync(tmpdir() + "/bc-");
 const env = { ...process.env, XDG_DATA_HOME: root };
 const mode = persistent ? /Local MongoDB/ : /Temporary demo/;
@@ -104,7 +104,8 @@ try {
     )
   )
     throw Error("Editor eagerly loaded");
-  await click("Create project");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: /Create project/ }).press("Enter");
   await page.locator(".react-flow__node").first().waitFor();
   if (!(await page.getByRole("button", { name: "Run checks" }).isDisabled()))
     throw Error("Unsaved revision check enabled");
@@ -116,8 +117,8 @@ try {
       .evaluate((n) => getComputedStyle(n).animationName)) !== "none"
   )
     throw Error("Motion preference ignored");
-  await click("Save revision");
-  await click("Run checks");
+  await page.locator(".save:enabled").press("Enter");
+  await page.locator(".actions button:last-child:enabled").press("Enter");
   await finding("FAIL", "max_voltage");
   const waiting = page.waitForEvent("download");
   await page

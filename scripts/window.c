@@ -4,6 +4,21 @@
 #include <string.h>
 
 static int exit_code;
+static gboolean exercise;
+/* Only the throwaway native demo accepts this fixed interaction check. */
+static const char *workflow =
+    "(()=>{if(!document.body.innerText.includes('Temporary demo'))return false;"
+    "let stage=window.rehearsal||0;"
+    "const button=label=>Array.from(document.querySelectorAll('button:enabled')).find(b=>b.innerText.includes(label));"
+    "const next=label=>{const b=button(label); if(b){window.rehearsal=stage+1;b.click()}return false};"
+    "if(stage===0)return next('Create project');"
+    "if(stage===1&&document.querySelector('.react-flow__node'))return next('Save revision');"
+    "if(stage===2)return next('Run checks');"
+    "if(stage===3&&document.querySelector('[data-rule=max_voltage][data-status=FAIL]'))return next('Locate meter / in');"
+    "if(stage===4&&document.activeElement.getAttribute('aria-label')==='meter / in')return next('Experiments');"
+    "if(stage===5)return next('Measure path');"
+    "if(stage===6&&document.querySelectorAll('.plots svg').length===2)return next('History');"
+    "return stage===7&&!!document.querySelector('select[aria-label=\"Revision history\"] option')})()";
 static gboolean timeout(gpointer data) {
     g_printerr("Workshop readiness timed out\n");
     gtk_main_quit();
@@ -12,7 +27,7 @@ static gboolean timeout(gpointer data) {
 static void inspected(GObject *view, GAsyncResult *res, gpointer data) {
     JSCValue *value = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(view),res,NULL);
     if (value && jsc_value_to_boolean(value)) {
-        g_print("Native window and authenticated API ready\n");
+        g_print("%s\n",exercise ? "Native demo created, saved, checked, located a port, measured a trial and opened history" : "Native window and authenticated API ready");
         exit_code = 0;
         gtk_main_quit();
     }
@@ -20,7 +35,7 @@ static void inspected(GObject *view, GAsyncResult *res, gpointer data) {
 }
 static gboolean inspect(gpointer data) {
     webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(data),
-        "(document.body.innerText.includes('Temporary demo') || document.body.innerText.includes('Local MongoDB')) && !!document.querySelector('button')",
+        exercise ? workflow : "(document.body.innerText.includes('Temporary demo') || document.body.innerText.includes('Local MongoDB')) && !!document.querySelector('button')",
         -1,NULL,NULL,NULL,inspected,NULL);
     return G_SOURCE_CONTINUE;
 }
@@ -56,10 +71,11 @@ int main(int argc,char **argv) {
     gtk_container_add(GTK_CONTAINER(window),view);
     gtk_widget_show_all(window);
     webkit_web_view_load_uri(WEBKIT_WEB_VIEW(view),url);
-    if (smoke) {
+    exercise=argc==2 && !strcmp(argv[1],"--exercise");
+    if (smoke || exercise) {
         exit_code=1;
         g_timeout_add(500,inspect,view);
-        g_timeout_add_seconds(15,timeout,NULL);
+        g_timeout_add_seconds(exercise ? 40 : 15,timeout,NULL);
     }
     gtk_main();
     g_object_unref(context);

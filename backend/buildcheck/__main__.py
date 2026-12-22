@@ -37,7 +37,10 @@ def launch(stack):
     modes.add_argument("--persistent", action="store_true")
     parser.add_argument("--native", action="store_true")
     parser.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--exercise", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.exercise and (not args.demo or not args.native or args.smoke):
+        parser.error("Interaction rehearsal is available only in a native demo.")
     token = secrets.token_urlsafe(32)
     if args.demo:
         import mongomock
@@ -80,7 +83,16 @@ def launch(stack):
                     if not k.startswith("BUILDCHECK_")
                 }
                 subprocess.run(
-                    [shell, *(["--smoke"] if args.smoke else [])],
+                    [
+                        shell,
+                        *(
+                            ["--smoke"]
+                            if args.smoke
+                            else ["--exercise"]
+                            if args.exercise
+                            else []
+                        ),
+                    ],
                     input=url + "\n",
                     text=True,
                     env=env,
