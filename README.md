@@ -15,9 +15,10 @@ API requests require the X-Session header containing the fragment after #.
 
 Follow tests/test_api.py under backend. main.py authenticates requests, models.py validates JSON,
 repo.py inserts immutable snapshots then conditionally advances the project head.
-A stale editor gets HTTP 409. A crash between insert and head update can strand a revision and
-block further saves. Reconciliation, backup and restore, authenticated database restart testing
-and catalog versioning are outstanding. Avoid storing critical data.
+A stale editor gets HTTP 409. The unique revision insert is the commit point. If a process stops before updating
+the head, reopening or saving repairs that pointer using the matching parent and
+next number. A timed-out save may have succeeded. Reopen before retrying.
+Backup, restore and catalog versioning are outstanding. Avoid storing critical data.
 
 ## Checks (guides 02–04)
 
@@ -65,7 +66,6 @@ Tested with checksum-verified MongoDB Community 8.0.17 (Ubuntu 24.04 x86_64 arch
 This binary is for isolated testing. No system service was installed.
 A local Playwright smoke test exercised the built demo, voltage failure and 5 m path.
 
-Next implement interrupted-save recovery with a test that stops after snapshot
-insertion and before the head update. Then add a revision browser and a typed
-graph editor. Native shell, packaged distribution, reports and release hardening
-remain open. This is an educational prototype. Do not rely on it for safety decisions.
+test_recovery.py injects an interruption and races eight saves. test_live.py also
+recreates a lagging head on disk and verifies repair after restart. Revision history
+is paged in groups of 50 using the exclusive before parameter.

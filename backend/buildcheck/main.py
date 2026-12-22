@@ -67,6 +67,10 @@ def create_app(db, token, demo=False):
     def project(key: UUID):
         return Repo(db).get("projects", key)
 
+    @app.get("/api/projects/{key}/revisions")
+    def history(key: UUID, before: int = Query(2**53, ge=1, le=2**53)):
+        return Repo(db).history(key, before)
+
     @app.post("/api/projects/{key}/revisions", status_code=201)
     def save(key: UUID, data: Design):
         return Repo(db).save(key, data)

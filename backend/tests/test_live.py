@@ -78,6 +78,31 @@ def test_restart(tmp_path, monkeypatch):
                 path + "/revisions", json=dict(draft, expected_head=first["_id"])
             ).json()
             assert api.post(path + "/revisions", json=draft).status_code == 409
+        # Recreate the persisted state left by a stop between insert and head update.
+        with MongoClient(
+            "127.0.0.1",
+            port,
+            username="tester",
+            password=password,
+            authSource="buildcheck",
+        ) as db:
+            db.buildcheck.projects.update_one(
+                {"_id": project["_id"]}, {"$set": {"head": first["_id"]}}
+            )
     with server(), session() as api:
         assert api.get(path).json()["head"] == second["_id"]
         assert api.get("/api/revisions/" + first["_id"]).json() == first
+
+        assert [r["number"] for r in api.get(path + "/revisions").json()] == [2, 1]
+        assert (
+            api.post(
+                path + "/revisions", json=dict(draft, expected_head=first["_id"])
+            ).status_code
+            == 409
+        )
+        assert (
+            api.post(
+                path + "/revisions", json=dict(draft, expected_head=second["_id"])
+            ).json()["number"]
+            == 3
+        )
