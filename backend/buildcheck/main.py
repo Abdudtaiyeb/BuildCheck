@@ -95,11 +95,22 @@ def create_app(db, token, demo=False):
     def run(key: UUID):
         return Repo(db).get("runs", key)
 
+    @app.get("/api/revisions/{key}/trials")
+    def trials(key: UUID):
+        Repo(db).get("revisions", key)
+        return list(
+            db.runs.find(
+                {"revision_id": str(key), "samples": {"$exists": True}}, {"trace": 0}
+            )
+            .sort("created_at", -1)
+            .limit(20)
+        )
+
     @app.post("/api/revisions/{key}/csv")
     def experiment(key: UUID, raw: str = Body(max_length=100000)):
         Repo(db).get("revisions", key)
         try:
-            result = analyze(raw)
+            result = analyze(raw, capture=True)
         except (ValueError, csv.Error) as exc:
             raise HTTPException(422, str(exc)) from None
         run = record(revision_id=str(key), **result)

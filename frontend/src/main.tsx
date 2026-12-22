@@ -1,3 +1,4 @@
+import { Trial, Trace } from "./Trial";
 import { Editor } from "./Editor";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -63,6 +64,25 @@ function App() {
   const discard = () => !dirty || confirm("Discard unsaved changes?");
   const [csv, setCsv] = useState("t_s,x_m,y_m\n0,0,0\n1,3,4");
   const [result, show] = useState<any>();
+  const [previous, compare] = useState<any>();
+  const [trials, setTrials] = useState<any[]>([]);
+  useEffect(() => {
+    compare(null);
+  }, [active]);
+  useEffect(() => {
+    setTrials([]);
+    if (!active) return;
+    let live = true;
+    request("revisions/" + active + "/trials")
+      .then((rows) => {
+        if (live) setTrials(rows);
+      })
+      .catch((e) => warn(String(e)));
+    return () => {
+      live = false;
+    };
+  }, [active, result?.samples ? result._id : null]);
+
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
   const [mode, setMode] = useState("Connecting");
@@ -255,6 +275,7 @@ function App() {
               <hr />
               <small>03　/　TRIAL</small>
               <h2>XY samples</h2>
+              <Trial key={project._id + active} load={setCsv} />
               <textarea
                 aria-label="CSV"
                 className="trial"
@@ -271,11 +292,59 @@ function App() {
               >
                 Measure path
               </button>
+              {trials.length > 0 && (
+                <label>
+                  Recent trials · this revision
+                  <select
+                    aria-label="Compare trial"
+                    value={previous?._id ?? ""}
+                    onChange={(e) =>
+                      compare(trials.find((t) => t._id === e.target.value))
+                    }
+                  >
+                    <option value="">Choose a baseline</option>
+                    {trials.map((t) => (
+                      <option key={t._id} value={t._id}>
+                        {new Date(t.created_at).toLocaleTimeString()} ·{" "}
+                        {t.samples} samples · {t._id.slice(0, 5)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {previous && (
+                <>
+                  <p>
+                    Baseline: {previous.distance_m ?? "unknown"} m · gaps{" "}
+                    {previous.gap_s} s
+                  </p>
+                  <button
+                    onClick={() =>
+                      act(async () =>
+                        show(await request("runs/" + previous._id)),
+                      )
+                    }
+                  >
+                    Open recorded trial
+                  </button>
+                  {result?.distance_m != null &&
+                    previous.distance_m != null && (
+                      <article>
+                        Distance change:{" "}
+                        {(result.distance_m - previous.distance_m).toFixed(3)}{" "}
+                        m. Compare only equivalent trials with matching
+                        coverage.
+                      </article>
+                    )}
+                </>
+              )}
+              {result?.trace && <Trace rows={result.trace} />}
               {result?.samples && (
                 <pre>
                   {JSON.stringify(
                     {
                       distance_m: result.distance_m,
+                      mean_speed_m_s: result.mean_speed_m_s,
                       observed_s: result.observed_s,
                       gap_s: result.gap_s,
                     },

@@ -78,3 +78,17 @@ def test_saved_analysis(api):
         api.post(path + "/csv", json="t_s,x_m,y_m\n0,1,2\n1,4,6").json()["distance_m"]
         == 5
     )
+
+
+def test_trial_history(api):
+    key = api.post("/api/projects", json={"name": "Trial"}).json()["_id"]
+    rev = api.post(
+        f"/api/projects/{key}/revisions",
+        json={"expected_head": None, "nodes": [], "connections": []},
+    ).json()["_id"]
+    path = f"/api/revisions/{rev}"
+    run = api.post(path + "/csv", json="t_s,x_m,y_m\n0,0,0\n1,3,4\n4,100,200").json()
+    assert run["mean_speed_m_s"] == 5 and run["gap_s"] == 3
+    assert api.get("/api/runs/" + run["_id"]).json()["trace"][-1] == [4, 100, 200]
+    history = api.get(path + "/trials").json()
+    assert len(history) == 1 and "trace" not in history[0]

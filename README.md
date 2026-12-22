@@ -27,9 +27,8 @@ voltage and mass budget. Capability tags require physical verification. Rover ro
 resistance assumes level ground and constant coefficient (mass × 9.80665 × coefficient).
 POST /api/revisions/{id}/validate analyzes the immutable revision. GET /api/runs/{id}
 retrieves results. POST /api/revisions/{id}/csv accepts a JSON string with header
-t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Only summary
-metrics persist. No overall safety verdict, power balance, full dependency analysis,
-calibrated video, trial comparison, artifact storage or background jobs yet.
+t_s,x_m,y_m up to 100000 characters. Gaps over one second are excluded. Measured coordinates and summary metrics persist. No overall safety verdict, power balance, full dependency analysis,
+automatic marker tracking, raw artifact storage or background jobs yet.
 
 ## Desktop browser prototype (guide 05)
 
@@ -80,3 +79,45 @@ Drag cards to arrange them. Use the fit-view control to find off-screen parts.
 Choose Revision history to inspect or run checks on a prior snapshot. Saving
 always appends to the latest known head, even when editing an older snapshot.
 Reopen after a conflict. No automatic merge or autosave is performed.
+
+## Experiments (guide 04)
+
+Save a revision, then import a CSV or use Measure from video. For a stationary
+overhead clip, enter a measured reference length, click its two endpoints at
+least 10 pixels apart, then click the observed marker. Seek forward in seconds
+and click again. Use video samples transfers the points into the CSV box.
+Measure path saves those coordinates and plots them at equal XY scale. The first
+reference point is the origin, right is +X and up is +Y. Coordinates assume
+a flat plane parallel to the image. Perspective and lens distortion are not
+corrected. Browser timestamps are approximate. The clip stays in the browser.
+Only derived samples and metrics persist, without calibration or raw video.
+Changing revisions resets the video picker. Check the CSV before submitting.
+
+CSV import accepts up to 100 KB. Video accepts browser-decodable WebM or MP4
+up to 100 MB and 500 manual samples. Mean speed uses only observed intervals.
+Pick a baseline among the latest 20 trials on the selected revision to see
+distance change. Confirm comparable conditions and coverage yourself.
+No physical rover was measured. Synthetic tests cover a 5 m CSV and a 1 m
+manual video example.
+
+## Verification on this laptop
+
+Run the Python suite from the project root as above. After building the frontend,
+run the local browser check from the root with the demo server stopped.
+
+    cp scripts/browser-check.mjs .local/browser/check.mjs
+    TMPDIR="$PWD/.local/tmp" node .local/browser/check.mjs
+
+This uses the ignored local installation of playwright-core and
+@sparticuz/chromium and the synthetic fixture generated with
+
+    ffmpeg -f lavfi -i testsrc2=duration=2:size=320x240:rate=10 -c:v libvpx .local/test.webm
+
+The script starts the demo server and stops it after testing. No real user projects
+are involved. It requires the local tools above, which are outside Git.
+
+## Remaining release work
+
+The browser workshop is a learning build. Native packaging, full catalog and
+requirement management, power and runtime models, calibrated automatic tracking,
+independent physical trials, report export and verified backups remain open.

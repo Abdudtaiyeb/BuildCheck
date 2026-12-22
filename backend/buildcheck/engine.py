@@ -84,7 +84,8 @@ def evaluate(design: Design, rover: bool):
     return {"engine": "0.1", "metrics": metrics, "findings": findings}
 
 
-def analyze(raw):
+def analyze(raw, *, capture=False):
+    samples = []
     rows = csv.reader(io.StringIO(raw), strict=True)
     if next(rows, None) != ["t_s", "x_m", "y_m"]:
         raise ValueError("Expected t_s,x_m,y_m")
@@ -104,6 +105,8 @@ def analyze(raw):
             raise ValueError(
                 f"Invalid coordinates or timestamp at row {count + 1}"
             ) from None
+        if capture:
+            samples.append([t, x, y])
         if previous:
             dt = t - previous[0]
             if dt > 1:
@@ -115,6 +118,11 @@ def analyze(raw):
     if count < 2:
         raise ValueError("Need at least two samples")
     return {
+        **(
+            {"trace": samples, "mean_speed_m_s": length / elapsed if elapsed else None}
+            if capture
+            else {}
+        ),
         "samples": count,
         "distance_m": length if elapsed else None,
         "observed_s": elapsed,
