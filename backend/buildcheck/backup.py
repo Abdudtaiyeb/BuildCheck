@@ -10,9 +10,9 @@ from uuid import UUID
 
 from bson import BSON
 
-from .models import Design, Node, Project
+from .models import Design, Node, Project, Provenance
 from .repo import Repo
-from .storage import storage
+from .storage import storage, workspace
 
 TABLES = ("projects", "revisions", "runs", "components")
 MAX = 128 * 1024 * 1024
@@ -59,6 +59,24 @@ def verify(data):
         require(
             run["revision_id"] in revisions and ("samples" in run or "findings" in run)
         )
+        if run.get("provenance") is not None:
+            Provenance.model_validate(run["provenance"])
+        if "trace" in run:
+            trace = run["trace"]
+            require(
+                isinstance(trace, list)
+                and len(trace) == run["samples"]
+                and len(trace) >= 2
+            )
+            last = -1
+            for row in trace:
+                require(
+                    isinstance(row, list)
+                    and len(row) == 3
+                    and all(type(v) in (float, int) and abs(v) <= 1e9 for v in row)
+                )
+                require(row[0] >= 0 and row[0] > last)
+                last = row[0]
     versions = set()
     for component in data["components"]:
         Node.model_validate(component["part"])
@@ -114,7 +132,9 @@ def read(path):
 def recover(data, destination):
     verify(data)
     destination.mkdir(mode=0o700, exist_ok=False)
-    with storage(destination / "BuildCheck") as db:
+    home = workspace(destination)
+    home.parent.mkdir(mode=0o700)
+    with storage(home) as db:
         require(not db.list_collection_names())
         Repo(db)
         for table, rows in data.items():
@@ -134,6 +154,10 @@ def main():
     if (args.action == "recover") != (args.new_root is not None):
         parser.error("Only recover requires a new data root")
     if args.action == "backup":
+        if not (workspace() / "db").is_dir():
+            parser.error(
+                "No V2 workspace found. Choose the correct data root before making a backup."
+            )
         with storage() as db:
             counts = backup(db, args.file)
     else:
@@ -144,7 +168,7 @@ def main():
     print("Verified records", counts)
 
 
-if __name__ == "__main__":
+def cli():
     try:
         main()
     except FileExistsError:
@@ -155,3 +179,7 @@ if __name__ == "__main__":
         raise SystemExit(
             "Invalid, oversized or inconsistent backup. Check the source and try a new destination."
         ) from None
+
+
+if __name__ == "__main__":
+    cli()

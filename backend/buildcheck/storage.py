@@ -75,16 +75,23 @@ def initialize(uri, keys):
     return app
 
 
+def workspace(data_root=None):
+    root = data_root or Path(
+        os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
+    )
+    return root / "BuildCheck-v2" / "BuildCheck"
+
+
 @contextmanager
 def storage(home=None):
     if not BINARY.is_file():
         raise SystemExit(
             "Missing .local/mongod. Use demo mode or install the verified local binary."
         )
-    home = home or (
-        Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-        / "BuildCheck"
-    )
+    if home is None:
+        home = workspace()
+        home.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        private(home.parent)
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
     private(home)
     with (home / "launcher.lock").open("a") as lock:

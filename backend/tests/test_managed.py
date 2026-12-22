@@ -16,7 +16,7 @@ def test_lock_permissions(tmp_path, monkeypatch):
         ]
         with pytest.raises(SystemExit, match="already running"), storage():
             pass
-        home = tmp_path / "BuildCheck"
+        home = tmp_path / "BuildCheck-v2" / "BuildCheck"
         assert home.stat().st_mode & 0o777 == 0o700
         assert (home / "accounts.json").stat().st_mode & 0o777 == 0o600
 
