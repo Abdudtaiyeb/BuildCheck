@@ -2,7 +2,7 @@ def test_pages(api):
     for i in range(103):
         api.post(
             "/api/projects",
-            json=dict(name=f"Part [{i:03}]", domain="generic" if i else "rover"),
+            json={"name": f"Part [{i:03}]", "domain": "generic" if i else "rover"},
         )
 
     def page(query):
@@ -29,7 +29,7 @@ def test_dashboard_history(api):
     def save(head):
         return api.post(
             "/api/projects/" + p["_id"] + "/revisions",
-            json=dict(expected_head=head, nodes=[], connections=[]),
+            json={"expected_head": head, "nodes": [], "connections": []},
         ).json()["_id"]
 
     a = save(None)

@@ -2,7 +2,9 @@
 
 import re
 from typing import Literal
+
 from fastapi import APIRouter, Query
+
 from .engine import ENGINE_VERSION
 
 ORDER = {
@@ -79,12 +81,12 @@ def memory_page(db, match, sort, offset, limit):
         rows = groups[p["_id"]]
         checked = [r for r in rows if "check" in r]
         p["summary"] = [
-            dict(
-                latest=sorted(rows, key=lambda r: r["number"])[-1:],
-                last=sorted(
+            {
+                "latest": sorted(rows, key=lambda r: r["number"])[-1:],
+                "last": sorted(
                     checked, key=lambda r: (r["check"]["created_at"], r["check"]["_id"])
                 )[-1:],
-            )
+            }
         ]
     return page
 
