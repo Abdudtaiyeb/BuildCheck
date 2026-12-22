@@ -144,13 +144,11 @@ try {
   await click("Export saved project");
   const archive = await exportEvent;
   await page.getByText("Import project copy").click();
-  await page
-    .getByLabel("Import project file")
-    .setInputFiles({
-      name: "project.json",
-      mimeType: "application/json",
-      buffer: await readFile(await archive.path()),
-    });
+  await page.getByLabel("Import project file").setInputFiles({
+    name: "project.json",
+    mimeType: "application/json",
+    buffer: await readFile(await archive.path()),
+  });
   await page.getByRole("heading", { name: "Bench rover (copy)" }).waitFor();
   if (
     (await page.getByLabel("Revision history").locator("option").count()) !== 3

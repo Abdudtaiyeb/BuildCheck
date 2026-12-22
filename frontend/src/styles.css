@@ -205,3 +205,34 @@ figure {
 details {
   margin: 14px 0;
 }
+article[data-status="PASS"] {
+  background: #e3f5e9;
+  color: #17513c;
+}
+article[data-status="FAIL"] {
+  background: #ffe6e2;
+  color: #972619;
+}
+article[data-status="UNKNOWN"] {
+  background: #e9eef5;
+  color: #374968;
+}
+.summary {
+  padding: 12px;
+  border: 1px solid #c9dfda;
+  border-radius: 12px;
+}
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #dce4e2;
+  padding: 0.4rem 0;
+}
+dt {
+  text-transform: capitalize;
+}
+dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  margin-left: 10px;
+}

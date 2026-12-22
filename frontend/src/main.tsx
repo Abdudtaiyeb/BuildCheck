@@ -48,13 +48,23 @@ const example = {
       id: "pack",
       label: "Supply",
       mass_kg: 0.8,
-      ports: [{ id: "out", kind: "power", direction: "out", voltage_v: 9 }],
+      ports: [
+        {
+          id: "out",
+          kind: "power",
+          direction: "out",
+          voltage_v: 9,
+          current_a: 1,
+        },
+      ],
     },
     {
       id: "meter",
       label: "Meter",
       mass_kg: 0.2,
-      ports: [{ id: "in", kind: "power", direction: "in", max_v: 5 }],
+      ports: [
+        { id: "in", kind: "power", direction: "in", max_v: 5, current_a: 0.2 },
+      ],
     },
   ],
   connections: [
@@ -346,8 +356,27 @@ function App() {
                   Download {result.samples ? "trial" : "validation"} report
                 </button>
               )}
+              {result?.counts && (
+                <div className="summary">
+                  <strong>
+                    {result.counts.FAIL
+                      ? "Review failed checks"
+                      : "Review remaining assumptions"}
+                  </strong>
+                  <p>
+                    {result.counts.FAIL} failed · {result.counts.UNKNOWN}{" "}
+                    unknown · {result.counts.CONDITIONAL} conditional ·{" "}
+                    {result.counts.TEST_REQUIRED} need tests ·{" "}
+                    {result.counts.PASS} passed
+                  </p>
+                  <small>
+                    Each pass covers only its stated check. A voltage ceiling
+                    does not guarantee operation. Verify real loads and wiring.
+                  </small>
+                </div>
+              )}
               {result?.findings?.map((f: any, i: number) => (
-                <article key={i}>
+                <article key={i} data-status={f.status}>
                   <strong>
                     {f.status} · {f.rule}
                   </strong>
@@ -356,7 +385,22 @@ function App() {
                 </article>
               ))}
               {result?.metrics && (
-                <pre>{JSON.stringify(result.metrics, null, 2)}</pre>
+                <dl>
+                  {Object.entries(result.metrics).map(([key, value]) => (
+                    <div key={key}>
+                      <dt>{key.replaceAll("_", " ")}</dt>
+                      <dd>
+                        {value === null
+                          ? "Unknown"
+                          : Array.isArray(value)
+                            ? value
+                                .map((x) => Number(x.toPrecision(5)))
+                                .join(" → ")
+                            : Number((value as number).toPrecision(5))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               )}
               <hr />
               <small>03　/　TRIAL</small>

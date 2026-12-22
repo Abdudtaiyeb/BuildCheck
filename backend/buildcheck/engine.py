@@ -16,13 +16,15 @@ def evaluate(design: Design, rover: bool):
 
     ports = {(n.id, p.id): p for n in design.nodes for p in n.ports}
     connected = set()
+    loads = {}
+    labels = {n.id: n.label for n in design.nodes}
     if not design.nodes:
         note("graph", "UNKNOWN", "Add components")
     for i, e in enumerate(design.connections):
         source = (e.source.node, e.source.port)
         target = (e.target.node, e.target.port)
         a, b = ports.get(source), ports.get(target)
-        label = f"connection {i + 1}"
+        label = f"connection {i + 1}: {labels.get(source[0], '?')} / {source[1]} → {labels.get(target[0], '?')} / {target[1]}"
         if (
             not a
             or not b
@@ -37,6 +39,7 @@ def evaluate(design: Design, rover: bool):
             continue
         connected.add(target)
         if a.kind == "power":
+            loads.setdefault(source, []).append(b.current_a)
             if a.voltage_v is None or b.max_v is None:
                 note(
                     "max_voltage",
@@ -49,9 +52,35 @@ def evaluate(design: Design, rover: bool):
                     "FAIL" if a.voltage_v > b.max_v else "PASS",
                     f"{label}: {a.voltage_v:g} V against {b.max_v:g} V maximum",
                 )
+    for source, amps in loads.items():
+        limit = ports[source].current_a
+        known = math.fsum(value for value in amps if value is not None)
+        prefix = f"{labels[source[0]]} / {source[1]}: "
+        if (
+            limit is not None
+            and known > limit
+            and not math.isclose(known, limit, rel_tol=1e-12)
+        ):
+            note(
+                "current",
+                "FAIL",
+                prefix + f"at least {known:g} A exceeds {limit:g} A output rating",
+            )
+        elif limit is None or None in amps:
+            note(
+                "current",
+                "UNKNOWN",
+                prefix + "enter the output rating and each connected input demand",
+            )
+        else:
+            note(
+                "current",
+                "PASS",
+                prefix + f"{known:g} A combined against {limit:g} A rating",
+            )
     for key, p in ports.items():
         if p.direction == "in" and key not in connected:
-            note("wiring", "UNKNOWN", f"Unconnected input {key}")
+            note("wiring", "UNKNOWN", f"Unconnected input {labels[key[0]]} / {key[1]}")
     tags = {c for n in design.nodes for c in n.capabilities}
     for tag in design.required_capabilities:
         note(
@@ -85,7 +114,11 @@ def evaluate(design: Design, rover: bool):
     energy, status, reason = estimate(design.battery)
     metrics.update(energy)
     note("battery", status, reason)
-    return {"engine": "0.2", "metrics": metrics, "findings": findings}
+    counts = {
+        s: sum(f["status"] == s for f in findings)
+        for s in ("FAIL", "UNKNOWN", "CONDITIONAL", "TEST_REQUIRED", "PASS")
+    }
+    return {"engine": "0.3", "counts": counts, "metrics": metrics, "findings": findings}
 
 
 def analyze(raw, *, capture=False):

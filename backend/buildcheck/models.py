@@ -19,6 +19,7 @@ class Port(Model):
     kind: Literal["power", "signal", "mechanical"]
     direction: Literal["in", "out"]
     voltage_v: Positive | None = None
+    current_a: Positive | None = None
     max_v: Positive | None = None
 
 

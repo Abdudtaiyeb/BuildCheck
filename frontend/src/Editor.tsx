@@ -16,6 +16,7 @@ type Port = {
   kind: string;
   direction: string;
   voltage_v?: number | null;
+  current_a?: number | null;
   max_v?: number | null;
 };
 type Part = {
@@ -125,12 +126,33 @@ export function Editor({
       nodes: d.nodes.map((n) => (n === part ? { ...n, ...fields } : n)),
     });
   }
+  const templates: Record<string, Port[]> = {
+    Blank: [],
+    "Power source": [{ id: "rail", kind: "power", direction: "out" }],
+    Sensor: [
+      { id: "supply", kind: "power", direction: "in" },
+      { id: "reading", kind: "signal", direction: "out" },
+    ],
+    Logger: [
+      { id: "supply", kind: "power", direction: "in" },
+      { id: "data", kind: "signal", direction: "in" },
+    ],
+    Wheel: [{ id: "axle", kind: "mechanical", direction: "in" }],
+  };
+  const [template, pick] = useState("Blank");
   function add() {
     const id = crypto.randomUUID();
     update({
       nodes: [
         ...d.nodes,
-        { id, label: "Part " + (d.nodes.length + 1), ports: [] },
+        {
+          id,
+          label:
+            (template === "Blank" ? "Part" : template) +
+            " " +
+            (d.nodes.length + 1),
+          ports: templates[template],
+        },
       ],
     });
     choose(id);
@@ -253,6 +275,15 @@ export function Editor({
             </option>
           ))}
         </select>
+        <select
+          aria-label="New component template"
+          value={template}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {Object.keys(templates).map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
         <button onClick={add}>Add component</button>
       </div>
       {part && (
@@ -307,6 +338,26 @@ export function Editor({
                     </>
                   )}
                 </label>
+                {p.kind === "power" && (
+                  <label>
+                    {p.direction === "out" ? "Rating" : "Demand"} (A)
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={p.current_a ?? ""}
+                      onChange={(e) =>
+                        modify({
+                          ports: part.ports.map((q) =>
+                            q === p
+                              ? { ...q, current_a: quantity(e.target.value) }
+                              : q,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <button className="link" onClick={() => remove(p.id)}>
                   Remove port
                 </button>
