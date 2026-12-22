@@ -1,0 +1,11 @@
+:root {
+  --ink: #173339;
+  --paper: #f0f5f4;
+  --navy: #11343c;
+  --teal: #096958;
+  --muted: #4f666b;
+  --focus: #174ea6;
+  --line: #d4e1df;
+  --radius: 16px;
+  --gutter: clamp(12px, 2.4vw, 42px);
+}

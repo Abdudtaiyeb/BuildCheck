@@ -1,3 +1,7 @@
+import { Icon, Rover } from "./Visuals";
+import { Findings, Metrics, type Run } from "./Findings";
+const areas = ["Design", "Checks", "Experiments", "History"] as const;
+type Area = (typeof areas)[number];
 import { Trial, Trace } from "./Trial";
 import { Editor } from "./Editor";
 import { useState, useEffect } from "react";
@@ -41,6 +45,7 @@ type Project = {
   name: string;
   head: string | null;
   domain: string;
+  created_at: string;
 };
 const example = {
   nodes: [
@@ -77,6 +82,21 @@ const example = {
   rolling_coefficient: 0.03,
 };
 function App() {
+  const [area, setArea] = useState<Area>("Design");
+  const [query, filter] = useState("");
+  const [hasMore, morePages] = useState(false);
+  const [run, setRun] = useState<Run | null>(null);
+  const [checking, checkBusy] = useState(false);
+  function go(next: Area) {
+    setArea(next);
+    window.scrollTo(0, 0);
+  }
+  function clearResults() {
+    setRun(null);
+    show(null);
+    compare(null);
+    setCsv("t_s,x_m,y_m\n0,0,0\n1,3,4");
+  }
   const [projects, list] = useState<Project[]>([]);
   const [project, select] = useState<Project>();
   const [name, rename] = useState("Bench rover");
@@ -123,8 +143,10 @@ function App() {
       lock(false);
     }
   }
-  async function refresh() {
-    list(await request("projects?limit=100"));
+  async function refresh(offset = 0) {
+    const rows = await request("projects?limit=100&offset=" + offset);
+    list(offset ? [...projects, ...rows] : rows);
+    morePages(rows.length === 100);
   }
   useEffect(() => {
     act(async () => {
@@ -144,9 +166,11 @@ function App() {
     mark(false);
     select(latest);
     edit(JSON.stringify(rev?.design ?? example, null, 2));
-    show(null);
+    clearResults();
+    go("Design");
+    warn("");
   }
-  async function download() {
+  async function download(result: { _id: string }) {
     if (!project || !result) return;
     const report = await request(
       "projects/" + project._id + "/reports/" + result._id,
@@ -169,90 +193,390 @@ function App() {
       ...JSON.parse(design),
       expected_head: project.head,
     });
-    await open(project);
-    show(null);
+    // Check the revision acknowledged by this save, even if another editor advances the head.
+    select({ ...project, head: rev._id });
+    view(rev._id);
+    mark(false);
+    edit(JSON.stringify(rev.design));
+    setVersions([rev, ...versions]);
+    clearResults();
+    go("Design");
     await refresh();
   }
+
+  const number = versions.find((v) => v._id === active)?.number;
+  const revision = number ? "R" + number : "New draft";
+  const older = !!project && active !== project.head;
+  const pending = dirty || !active;
+  async function validate() {
+    if (!active || dirty) return;
+    checkBusy(true);
+    try {
+      const r = await request("revisions/" + active + "/validate", {});
+      if (r.revision_id !== active)
+        throw Error("Unexpected revision. Please check again.");
+      setRun(r);
+      go("Checks");
+    } finally {
+      checkBusy(false);
+    }
+  }
+  function home() {
+    if (discard()) {
+      select(undefined);
+      view(null);
+      setVersions([]);
+      mark(false);
+      clearResults();
+      warn("");
+      go("Design");
+    }
+  }
+  const matches = projects.filter((p) =>
+    p.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return (
-    <>
-      <header>
-        <strong>▣　BuildCheck</strong>
-        <span>{mode}</span>
-      </header>
-      {error && <p role="alert">{error}</p>}
-      <fieldset disabled={busy}>
-        <aside>
-          <small>WORKSPACE</small>
-          <h2>Projects</h2>
-          <input
-            aria-label="Name"
-            value={name}
-            onChange={(e) => rename(e.target.value)}
-          />
-          <select
-            aria-label="Domain"
-            value={domain}
-            onChange={(e) => setDomain(e.target.value)}
-          >
-            <option value="rover">Ground rover</option>
-            <option value="generic">Generic</option>
-          </select>
-          <button
-            onClick={() =>
-              act(async () => {
-                if (!discard()) return;
-                await open(await request("projects", { name, domain }));
-                await refresh();
-              })
-            }
-          >
-            + Create project
-          </button>
-          <details>
-            <summary>Import project copy</summary>
-            <p>
-              Choose a BuildCheck project file. Existing projects stay
-              unchanged.
-            </p>
-            <input
-              aria-label="Import project file"
-              type="file"
-              accept=".json"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file || !discard()) return;
-                act(async () => {
-                  if (file.size > 26 * 1024 * 1024)
-                    throw Error("File exceeds 26 MiB");
-                  const data = JSON.parse(await file.text());
-                  if (
-                    typeof data?.payload !== "string" ||
-                    typeof data?.sha256 !== "string"
-                  )
-                    throw Error("Choose a project export, not a run report.");
-                  await open(await request("import", data));
-                  await refresh();
-                });
-              }}
-            />
-          </details>
-          <hr />
-          {projects.map((p) => (
-            <button
-              className="link"
-              key={p._id}
-              onClick={() => discard() && act(() => open(p))}
-            >
-              {p.name} · {p._id.slice(0, 6)}
-            </button>
-          ))}
-        </aside>
-        {project ? (
+    <fieldset disabled={busy} aria-label="BuildCheck workspace">
+      <div className="sticky">
+        <header>
+          <strong>
+            <Icon name="logo" />
+            BuildCheck
+          </strong>
+          <span>{mode}</span>
+        </header>
+        {project && (
           <>
+            <div className="toolbar">
+              <div className="identity">
+                <button className="back" onClick={home}>
+                  ‹ Projects
+                </button>
+                <h1 title={project.name}>{project.name}</h1>
+              </div>
+              <div className="state" role="status">
+                <b>{revision}</b>
+                {pending
+                  ? "Unsaved · Save to check"
+                  : older
+                    ? "Viewing history"
+                    : mode.includes("demo")
+                      ? "Saved in demo"
+                      : "Saved locally"}
+              </div>
+              <div className="actions">
+                <button
+                  className="save"
+                  disabled={!pending && !older}
+                  onClick={() => act(save)}
+                >
+                  <Icon name="save" />
+                  {older ? "Save as new revision" : "Save revision"}
+                </button>
+                <button disabled={pending} onClick={() => act(validate)}>
+                  <Icon name="checks" />
+                  {checking ? "Checking…" : "Run checks"}
+                </button>
+              </div>
+            </div>
+            <nav aria-label="Project areas">
+              {areas.map((a) => (
+                <button
+                  key={a}
+                  aria-current={area === a ? "page" : undefined}
+                  onClick={() => go(a)}
+                >
+                  <Icon
+                    name={
+                      a.toLowerCase() as
+                        "design" | "checks" | "experiments" | "history"
+                    }
+                  />
+                  {a}
+                  {a === "Checks" && run?.counts.FAIL ? (
+                    <b>{run.counts.FAIL}</b>
+                  ) : null}
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+        {error && (
+          <div className="alert" role="alert">
+            {error} <button onClick={() => warn("")}>Dismiss</button>
+          </div>
+        )}
+      </div>
+      {!project ? (
+        <main className="dashboard">
+          <div className="hero">
+            <div>
+              <small>LOCAL ENGINEERING WORKSPACE</small>
+              <h1>Projects</h1>
+              <p>Map a design, check its limits and compare bench trials.</p>
+            </div>
+            <Rover />
+          </div>
+          <div className="homeGrid">
             <section>
-              <small>01　/　DESIGN　·　{project.domain}</small>
-              <h2>{project.name}</h2>
+              <small>START A DESIGN</small>
+              <h2>New project</h2>
+              <label>
+                Project name
+                <input
+                  maxLength={80}
+                  aria-label="Name"
+                  value={name}
+                  onChange={(e) => rename(e.target.value)}
+                />
+              </label>
+              <label>
+                Domain
+                <select
+                  aria-label="Domain"
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                >
+                  <option value="rover">Ground rover</option>
+                  <option value="generic">Generic</option>
+                </select>
+              </label>
+              <button
+                disabled={!name.trim()}
+                onClick={() =>
+                  act(async () => {
+                    if (!discard()) return;
+                    await open(await request("projects", { name, domain }));
+                    await refresh();
+                  })
+                }
+              >
+                + Create project
+              </button>
+              <details>
+                <summary>Import project copy</summary>
+                <p>
+                  Choose a BuildCheck project file. Existing projects stay
+                  unchanged.
+                </p>
+                <input
+                  aria-label="Import project file"
+                  type="file"
+                  accept=".json"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file || !discard()) return;
+                    act(async () => {
+                      if (file.size > 26 * 1024 * 1024)
+                        throw Error("File exceeds 26 MiB");
+                      const data = JSON.parse(await file.text());
+                      if (
+                        typeof data?.payload !== "string" ||
+                        typeof data?.sha256 !== "string"
+                      )
+                        throw Error(
+                          "Choose a project export, not a run report.",
+                        );
+                      await open(await request("import", data));
+                      await refresh();
+                    });
+                  }}
+                />
+              </details>
+            </section>
+            <section>
+              <h2>My projects</h2>
+              <label>
+                Search loaded projects
+                <input
+                  type="search"
+                  placeholder="Filter by name"
+                  value={query}
+                  onChange={(e) => filter(e.target.value)}
+                />
+              </label>
+              {!matches.length && (
+                <div className="empty">
+                  <Icon name="design" />
+                  <h3>
+                    {projects.length
+                      ? "No matching projects"
+                      : "Try the example circuit"}
+                  </h3>
+                  <p>
+                    {projects.length
+                      ? "Try another name."
+                      : "Create a project to inspect a 9 V supply connected to a meter rated for 5 V. Save the example and run checks to find the mismatch."}
+                  </p>
+                </div>
+              )}
+              {matches.map((p) => (
+                <button
+                  key={p._id}
+                  className="projectRow"
+                  onClick={() => act(() => open(p))}
+                >
+                  <Icon name={p.domain === "rover" ? "wheel" : "chip"} />
+                  <span>
+                    <strong>{p.name}</strong>
+                    <small>
+                      {p.domain === "rover" ? "Ground rover" : "Generic"} ·
+                      Created {new Date(p.created_at).toLocaleDateString()}
+                    </small>
+                  </span>
+                  <em>{p.head ? "Saved" : "Draft"}</em> →
+                </button>
+              ))}
+              {hasMore && (
+                <button
+                  className="link"
+                  onClick={() => act(() => refresh(projects.length))}
+                >
+                  Load more
+                </button>
+              )}
+            </section>
+          </div>
+        </main>
+      ) : (
+        <main className="workspace">
+          <div hidden={area !== "Design"}>
+            <Editor
+              key={project._id + active}
+              request={request}
+              value={design}
+              change={(s) => {
+                mark(true);
+                edit(s);
+              }}
+              rover={project.domain === "rover"}
+            />
+          </div>
+          {area === "Checks" && (
+            <section className="panel">
+              {run ? (
+                <>
+                  <Findings run={run} revision={revision} dirty={dirty} />
+                  <button onClick={() => act(() => download(run))}>
+                    Download validation report
+                  </button>
+                </>
+              ) : (
+                <div className="empty">
+                  <Icon name="checks" />
+                  <h2>No checks in this session for {revision}</h2>
+                  <p>
+                    {pending
+                      ? "Save the design to enable checks."
+                      : "Choose Run checks to review this saved design."}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
+          <section hidden={area !== "Experiments"} className="panel">
+            <small>EXPERIMENTS · {revision}</small>
+            <h2>XY samples</h2>
+            <p>
+              {pending ? "Save your design first. " : ""}Use seconds and metres.
+              Intervals over one second are gaps.
+            </p>
+            <div className="trialGrid">
+              <div>
+                <Trial key={project._id + active} load={setCsv} />
+                <textarea
+                  aria-label="CSV"
+                  className="trial"
+                  value={csv}
+                  onChange={(e) => setCsv(e.target.value)}
+                />
+                <button
+                  disabled={!active || dirty}
+                  onClick={() =>
+                    act(async () =>
+                      show(await request("revisions/" + active + "/csv", csv)),
+                    )
+                  }
+                >
+                  Measure path
+                </button>
+                {trials.length > 0 && (
+                  <label>
+                    Recent trials · this revision
+                    <select
+                      aria-label="Compare trial"
+                      value={previous?._id ?? ""}
+                      onChange={(e) =>
+                        compare(trials.find((t) => t._id === e.target.value))
+                      }
+                    >
+                      <option value="">Choose a baseline</option>
+                      {trials.map((t) => (
+                        <option key={t._id} value={t._id}>
+                          {new Date(t.created_at).toLocaleTimeString()} ·{" "}
+                          {t.samples} samples · {t._id.slice(0, 5)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {previous && (
+                  <>
+                    <p>
+                      Baseline: {previous.distance_m ?? "unknown"} m · gaps{" "}
+                      {previous.gap_s} s
+                    </p>
+                    <button
+                      onClick={() =>
+                        act(async () =>
+                          show(await request("runs/" + previous._id)),
+                        )
+                      }
+                    >
+                      Open recorded trial
+                    </button>
+                    {result?.distance_m != null &&
+                      previous.distance_m != null && (
+                        <article>
+                          Distance change:{" "}
+                          {(result.distance_m - previous.distance_m).toFixed(3)}{" "}
+                          m. Compare only equivalent trials with matching
+                          coverage.
+                        </article>
+                      )}
+                  </>
+                )}
+              </div>
+              <div>
+                {result?.trace && <Trace rows={result.trace} />}
+
+                {result?.samples ? (
+                  <>
+                    <Metrics
+                      values={{
+                        distance_m: result.distance_m,
+                        mean_speed_m_s: result.mean_speed_m_s,
+                        observed_s: result.observed_s,
+                        gap_s: result.gap_s,
+                      }}
+                    />
+                    <button onClick={() => act(() => download(result))}>
+                      Download trial report
+                    </button>
+                  </>
+                ) : (
+                  <p>
+                    Measure a path to see its trace, distance and observed time
+                    here.
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+          {area === "History" && (
+            <section className="panel">
+              <h2>History &amp; exports</h2>
               <label>
                 Revision history
                 <select
@@ -266,7 +590,8 @@ function App() {
                         view(id);
                         mark(false);
                         edit(JSON.stringify(rev.design));
-                        show(null);
+                        clearResults();
+                        go("Design");
                       });
                   }}
                 >
@@ -303,18 +628,6 @@ function App() {
                   snapshot.
                 </article>
               )}
-              {dirty && <small>UNSAVED CHANGES</small>}
-              <Editor
-                request={request}
-                key={project._id + active}
-                value={design}
-                change={(s) => {
-                  mark(true);
-                  edit(s);
-                }}
-                rover={project.domain === "rover"}
-              />
-              <button onClick={() => act(save)}>Save revision</button>
               <button
                 disabled={!project.head || dirty}
                 className="link"
@@ -333,171 +646,10 @@ function App() {
                 All saved revisions and XY trials. Save edits before export.
               </small>
             </section>
-            <section>
-              <small>02　/　EVIDENCE</small>
-              <h2>Saved revision</h2>
-              <p>
-                {active?.slice(0, 8) ?? "No revision yet"} · unsaved edits
-                excluded
-              </p>
-              <button
-                disabled={!active}
-                onClick={() =>
-                  act(async () =>
-                    show(
-                      await request("revisions/" + active + "/validate", {}),
-                    ),
-                  )
-                }
-              >
-                Run checks
-              </button>
-              {result && (
-                <button className="link" onClick={() => act(download)}>
-                  Download {result.samples ? "trial" : "validation"} report
-                </button>
-              )}
-              {result?.counts && (
-                <div className="summary">
-                  <strong>
-                    {result.counts.FAIL
-                      ? "Review failed checks"
-                      : "Review remaining assumptions"}
-                  </strong>
-                  <p>
-                    {result.counts.FAIL} failed · {result.counts.UNKNOWN}{" "}
-                    unknown · {result.counts.CONDITIONAL} conditional ·{" "}
-                    {result.counts.TEST_REQUIRED} need tests ·{" "}
-                    {result.counts.PASS} passed
-                  </p>
-                  <small>
-                    Each pass covers only its stated check. A voltage ceiling
-                    does not guarantee operation. Verify real loads and wiring.
-                  </small>
-                </div>
-              )}
-              {result?.findings?.map((f: any, i: number) => (
-                <article key={i} data-status={f.status}>
-                  <strong>
-                    {f.status} · {f.rule}
-                  </strong>
-                  <br />
-                  {f.evidence}
-                </article>
-              ))}
-              {result?.metrics && (
-                <dl>
-                  {Object.entries(result.metrics).map(([key, value]) => (
-                    <div key={key}>
-                      <dt>{key.replaceAll("_", " ")}</dt>
-                      <dd>
-                        {value === null
-                          ? "Unknown"
-                          : Array.isArray(value)
-                            ? value
-                                .map((x) => Number(x.toPrecision(5)))
-                                .join(" → ")
-                            : Number((value as number).toPrecision(5))}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <hr />
-              <small>03　/　TRIAL</small>
-              <h2>XY samples</h2>
-              <Trial key={project._id + active} load={setCsv} />
-              <textarea
-                aria-label="CSV"
-                className="trial"
-                value={csv}
-                onChange={(e) => setCsv(e.target.value)}
-              />
-              <button
-                disabled={!active}
-                onClick={() =>
-                  act(async () =>
-                    show(await request("revisions/" + active + "/csv", csv)),
-                  )
-                }
-              >
-                Measure path
-              </button>
-              {trials.length > 0 && (
-                <label>
-                  Recent trials · this revision
-                  <select
-                    aria-label="Compare trial"
-                    value={previous?._id ?? ""}
-                    onChange={(e) =>
-                      compare(trials.find((t) => t._id === e.target.value))
-                    }
-                  >
-                    <option value="">Choose a baseline</option>
-                    {trials.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        {new Date(t.created_at).toLocaleTimeString()} ·{" "}
-                        {t.samples} samples · {t._id.slice(0, 5)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {previous && (
-                <>
-                  <p>
-                    Baseline: {previous.distance_m ?? "unknown"} m · gaps{" "}
-                    {previous.gap_s} s
-                  </p>
-                  <button
-                    onClick={() =>
-                      act(async () =>
-                        show(await request("runs/" + previous._id)),
-                      )
-                    }
-                  >
-                    Open recorded trial
-                  </button>
-                  {result?.distance_m != null &&
-                    previous.distance_m != null && (
-                      <article>
-                        Distance change:{" "}
-                        {(result.distance_m - previous.distance_m).toFixed(3)}{" "}
-                        m. Compare only equivalent trials with matching
-                        coverage.
-                      </article>
-                    )}
-                </>
-              )}
-              {result?.trace && <Trace rows={result.trace} />}
-              {result?.samples && (
-                <pre>
-                  {JSON.stringify(
-                    {
-                      distance_m: result.distance_m,
-                      mean_speed_m_s: result.mean_speed_m_s,
-                      observed_s: result.observed_s,
-                      gap_s: result.gap_s,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              )}
-            </section>
-          </>
-        ) : (
-          <section>
-            <small>LOCAL DESIGN LAB</small>
-            <h1>Check a design</h1>
-            <p>
-              Create or reopen a project to edit components, check a saved
-              revision and measure sample motion.
-            </p>
-          </section>
-        )}
-      </fieldset>
-    </>
+          )}
+        </main>
+      )}
+    </fieldset>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

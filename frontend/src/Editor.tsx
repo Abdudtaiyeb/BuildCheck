@@ -1,3 +1,4 @@
+import { Icon } from "./Visuals";
 import { Energy, type Battery } from "./Energy";
 import { useState, useEffect } from "react";
 import {
@@ -44,7 +45,7 @@ type Design = {
   required_capabilities?: string[];
 };
 const colors: Record<string, string> = {
-  power: "#bf590d",
+  power: "#994509",
   signal: "#2163bc",
   mechanical: "#047564",
 };
@@ -53,7 +54,20 @@ function Card({ id, data }: { id: string; data: Part }) {
   useEffect(() => update(id), [data.ports, id, update]);
   return (
     <div className="part">
-      <strong>{data.label}</strong>
+      <strong>
+        <Icon
+          name={
+            data.ports.some((p) => p.kind === "mechanical")
+              ? "wheel"
+              : data.ports.some(
+                    (p) => p.direction === "out" && p.kind === "power",
+                  )
+                ? "bolt"
+                : "chip"
+          }
+        />
+        {data.label}
+      </strong>
       <div>{data.mass_kg ?? "?"} kg</div>
       {data.ports.map((p) => (
         <div
@@ -70,7 +84,7 @@ function Card({ id, data }: { id: string; data: Part }) {
             position={p.direction === "in" ? Position.Left : Position.Right}
             style={{ background: colors[p.kind], width: 14, height: 14 }}
           />
-          {p.id} · {p.kind}{" "}
+          <b>{p.direction === "in" ? "IN" : "OUT"}</b> {p.id} · {p.kind}{" "}
           {p.kind === "power"
             ? ((p.direction === "out" ? p.voltage_v : p.max_v) ?? "?") + " V"
             : ""}
@@ -214,6 +228,16 @@ export function Editor({
     choose(id);
   }
   function remove(port?: string) {
+    const affected = d.connections.filter((e) =>
+      [e.source, e.target].some(
+        (x) => x.node === selected && (!port || port === x.port),
+      ),
+    );
+    if (
+      affected.length &&
+      !confirm("Remove " + affected.length + " attached connection(s) too?")
+    )
+      return;
     const keep = (e: End) => e.node !== selected || (port && e.port !== port);
     update({
       nodes: port
@@ -253,6 +277,8 @@ export function Editor({
     )
       return warn("Disconnect the existing driver first.");
     warn("");
+    setWire("");
+    setTarget("");
     update({
       connections: [
         ...d.connections,
@@ -263,338 +289,483 @@ export function Editor({
       ],
     });
   }
+  const [wire, setWire] = useState("");
+  const [target, setTarget] = useState("");
+  const endpoints = d.nodes.flatMap((n, i) =>
+    n.ports.map((p) => ({
+      id: JSON.stringify([n.id, p.id]),
+      node: n.id,
+      p,
+      label: i + 1 + " · " + n.label + " / " + p.id + " · " + p.kind,
+    })),
+  );
+  const source = endpoints.find((e) => e.id === wire);
+  const dest = endpoints.find((e) => e.id === target);
+  const [collapsed, collapse] = useState(false);
   return (
-    <>
-      <p>
-        Drag from a right output to a matching left input. Select a part to edit
-        it.
-      </p>
-      <div className="canvas">
-        <ReactFlow
-          fitView
-          fitViewOptions={{ maxZoom: 1, padding: 0.16 }}
-          nodeTypes={nodeTypes}
-          nodes={d.nodes.map((n, i) => ({
-            id: n.id,
-            type: "part",
-            data: n,
-            selected: n === part,
-            position: n.position ?? {
-              x: (i % 2) * 260,
-              y: Math.floor(i / 2) * 210,
-            },
-          }))}
-          edges={d.connections.map((e, i) => ({
-            id: String(i),
-            source: e.source.node,
-            sourceHandle: e.source.port,
-            target: e.target.node,
-            targetHandle: e.target.port,
-            markerEnd: { type: MarkerType.ArrowClosed },
-            style: { stroke: "#176f62", strokeWidth: 3 },
-          }))}
-          onNodesChange={(changes) => {
-            const moves = changes.filter(
-              (c) => c.type === "position" && c.position,
-            );
-            if (moves.length)
-              update({
-                nodes: d.nodes.map((n) => {
-                  const m = moves.find(
-                    (c) => c.type === "position" && c.id === n.id,
-                  );
-                  return m?.type === "position"
-                    ? { ...n, position: m.position }
-                    : n;
-                }),
-              });
-          }}
-          onNodeClick={(_, n) => choose(n.id)}
-          onConnect={connect}
-          deleteKeyCode={null}
-        >
-          <Background />
-          <Controls showInteractive={false} />
-        </ReactFlow>
-      </div>
-      {error && <article role="alert">{error}</article>}
-      <div className="pair">
-        <select
-          aria-label="Selected component"
-          value={part?.id ?? ""}
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="">Choose component</option>
-          {d.nodes.map((n, i) => (
-            <option key={n.id} value={n.id}>
-              {i + 1} · {n.label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="New component template"
-          value={template}
-          onChange={(e) => pick(e.target.value)}
-        >
-          {Object.keys(templates).map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-        <button onClick={add}>Add component</button>
-      </div>
-      <details>
-        <summary>Shared component catalog</summary>
-        <p>
-          Save the selected part under its current name. Reusing a name adds a
-          version. Inserted parts are editable copies.
-        </p>
-        <button disabled={!part || saving} onClick={publish}>
-          Save catalog version
-        </button>
-        <select
-          aria-label="Catalog version"
-          value={chosen}
-          onChange={(e) => selectEntry(e.target.value)}
-        >
-          {entries.map((e) => (
-            <option key={e._id} value={e._id}>
-              {e.key} · v{e.version}
-            </option>
-          ))}
-        </select>
-        <button disabled={!entry} onClick={insert}>
-          Insert catalog copy
-        </button>
-        {more && (
-          <button onClick={() => list(entries.length)}>
-            Load older versions
+    <div className={"studio" + (collapsed ? " wide" : "")}>
+      <section className="board">
+        <div className="boardHead">
+          <div>
+            <small>{rover ? "GROUND ROVER" : "GENERIC"}</small>
+            <h2>Diagram</h2>
+          </div>
+          <span>
+            {d.nodes.length} parts · {d.connections.length} wires
+          </span>
+          <button
+            className="link"
+            aria-controls="properties"
+            aria-expanded={!collapsed}
+            onClick={() => collapse(!collapsed)}
+          >
+            {collapsed ? "Show inspector" : "Hide inspector"}
           </button>
+        </div>
+        <div className="canvas">
+          <ReactFlow
+            fitView
+            fitViewOptions={{ maxZoom: 1, padding: 0.16 }}
+            nodeTypes={nodeTypes}
+            nodes={d.nodes.map((n, i) => ({
+              id: n.id,
+              type: "part",
+              data: n,
+              selected: n === part,
+              position: n.position ?? {
+                x: (i % 2) * 260,
+                y: Math.floor(i / 2) * 210,
+              },
+            }))}
+            edges={d.connections.map((e, i) => {
+              const kind =
+                d.nodes
+                  .find((n) => n.id === e.source.node)
+                  ?.ports.find((p) => p.id === e.source.port)?.kind ?? "";
+              return {
+                id: String(i),
+                source: e.source.node,
+                sourceHandle: e.source.port,
+                target: e.target.node,
+                targetHandle: e.target.port,
+                markerEnd: { type: MarkerType.ArrowClosed },
+                style: {
+                  stroke: colors[kind] ?? "#465d64",
+                  strokeWidth: 3,
+                  strokeDasharray:
+                    kind === "signal"
+                      ? "7 4"
+                      : kind === "mechanical"
+                        ? "2 3"
+                        : undefined,
+                },
+              };
+            })}
+            onNodesChange={(changes) => {
+              const moves = changes.filter(
+                (c) => c.type === "position" && c.position,
+              );
+              if (moves.length)
+                update({
+                  nodes: d.nodes.map((n) => {
+                    const m = moves.find(
+                      (c) => c.type === "position" && c.id === n.id,
+                    );
+                    return m?.type === "position"
+                      ? { ...n, position: m.position }
+                      : n;
+                  }),
+                });
+            }}
+            onNodeClick={(_, n) => {
+              choose(n.id);
+              collapse(false);
+            }}
+            onConnect={connect}
+            deleteKeyCode={null}
+          >
+            <Background />
+            <Controls showInteractive={false} />
+          </ReactFlow>
+        </div>
+
+        <div className="wires">
+          <span>━ Power</span>
+          <span>┄ Signal</span>
+          <span>┈ Mechanical</span>
+        </div>
+        <p>
+          Drag a right output to a matching left input, or choose ports below.
+        </p>
+        {error && <article role="alert">{error}</article>}
+        <details>
+          <summary>Connect ports</summary>
+          <div className="pair">
+            <label>
+              Output
+              <select
+                value={source?.id ?? ""}
+                onChange={(e) => {
+                  setWire(e.target.value);
+                  setTarget("");
+                }}
+              >
+                <option value="">Choose output</option>
+                {endpoints
+                  .filter((e) => e.p.direction === "out")
+                  .map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Input
+              <select
+                disabled={!source}
+                value={dest?.id ?? ""}
+                onChange={(e) => setTarget(e.target.value)}
+              >
+                <option value="">Choose input</option>
+                {endpoints
+                  .filter((e) => e.p.direction === "in")
+                  .map((e) => {
+                    const reason =
+                      e.node === source?.node
+                        ? "Same part"
+                        : e.p.kind !== source?.p.kind
+                          ? "Wrong type"
+                          : d.connections.some(
+                                (c) =>
+                                  c.target.node === e.node &&
+                                  c.target.port === e.p.id,
+                              )
+                            ? "In use"
+                            : "";
+                    return (
+                      <option key={e.id} value={e.id} disabled={!!reason}>
+                        {e.label}
+                        {reason && " • " + reason}
+                      </option>
+                    );
+                  })}
+              </select>
+            </label>
+            <button
+              disabled={!source || !dest}
+              onClick={() =>
+                source &&
+                dest &&
+                connect({
+                  source: source.node,
+                  sourceHandle: source.p.id,
+                  target: dest.node,
+                  targetHandle: dest.p.id,
+                })
+              }
+            >
+              Connect wire
+            </button>
+          </div>
+        </details>
+        {d.connections.map((e, i) => {
+          const name = (end: End) =>
+            d.nodes.find((n) => n.id === end.node)?.label + " / " + end.port;
+          return (
+            <button
+              key={i}
+              className="link"
+              onClick={() =>
+                update({ connections: d.connections.filter((x) => x !== e) })
+              }
+            >
+              Disconnect {name(e.source)} → {name(e.target)}
+            </button>
+          );
+        })}
+      </section>
+      <aside id="properties" hidden={collapsed}>
+        <h2>Inspector</h2>
+        <label>
+          Selected component{" "}
+          <select
+            aria-label="Selected component"
+            value={part?.id ?? ""}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">Choose component</option>
+            {d.nodes.map((n, i) => (
+              <option key={n.id} value={n.id}>
+                {i + 1} · {n.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="pair">
+          <label>
+            Template{" "}
+            <select
+              aria-label="New component template"
+              value={template}
+              onChange={(e) => pick(e.target.value)}
+            >
+              {Object.keys(templates).map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <button onClick={add}>Add component</button>
+        </div>
+        <details>
+          <summary>Shared component catalog</summary>
+          <p>
+            Save the selected part under its current name. Reusing a name adds a
+            version. Inserted parts are editable copies.
+          </p>
+          <button disabled={!part || saving} onClick={publish}>
+            Save catalog version
+          </button>
+          <select
+            aria-label="Catalog version"
+            value={chosen}
+            onChange={(e) => selectEntry(e.target.value)}
+          >
+            {entries.map((e) => (
+              <option key={e._id} value={e._id}>
+                {e.key} · v{e.version}
+              </option>
+            ))}
+          </select>
+          <button disabled={!entry} onClick={insert}>
+            Insert catalog copy
+          </button>
+          {more && (
+            <button onClick={() => list(entries.length)}>
+              Load older versions
+            </button>
+          )}
+        </details>
+        {part?.based_on && (
+          <small>
+            Based on {part.based_on.key} · v{part.based_on.version}
+          </small>
         )}
-      </details>
-      {part?.based_on && (
-        <small>
-          Based on {part.based_on.key} · v{part.based_on.version}
-        </small>
-      )}
-      {part && (
-        <div key={part.id} className="inspector">
-          <div className="pair">
-            <label>
-              Component name
-              <input
-                maxLength={80}
-                value={part.label}
-                onChange={(e) => modify({ label: e.target.value })}
-              />
-            </label>
-            <label>
-              Mass (kg)
-              <input
-                type="number"
-                step="any"
-                value={part.mass_kg ?? ""}
-                onChange={(e) => modify({ mass_kg: quantity(e.target.value) })}
-              />
-            </label>
-          </div>
-          <div className="pair">
-            <label>
-              Item cost (INR)
-              <input
-                type="number"
-                min="0"
-                step=".01"
-                value={part.cost_inr ?? ""}
-                onChange={(e) => modify({ cost_inr: quantity(e.target.value) })}
-              />
-            </label>
-            <label>
-              Source or price date
-              <input
-                maxLength={80}
-                value={part.source_note ?? ""}
-                onChange={(e) =>
-                  modify({ source_note: e.target.value.trimStart() || null })
-                }
-              />
-            </label>
-          </div>
-          <Tags
-            name="Capabilities"
-            tags={part.capabilities}
-            set={(capabilities) => modify({ capabilities })}
-          />
-          {part.ports.map((p) => {
-            const key = p.direction === "in" ? "max_v" : "voltage_v";
-            return (
-              <div key={p.id} className="pair">
-                <label>
-                  {p.id} · {p.kind} {p.direction}{" "}
+        {part && (
+          <div key={part.id} className="inspector">
+            <div className="pair">
+              <label>
+                Component name
+                <input
+                  maxLength={80}
+                  value={part.label}
+                  onChange={(e) => modify({ label: e.target.value })}
+                />
+              </label>
+              <label>
+                Mass (kg)
+                <input
+                  type="number"
+                  step="any"
+                  value={part.mass_kg ?? ""}
+                  onChange={(e) =>
+                    modify({ mass_kg: quantity(e.target.value) })
+                  }
+                />
+              </label>
+            </div>
+            <div className="pair">
+              <label>
+                Item cost (INR)
+                <input
+                  type="number"
+                  min="0"
+                  step=".01"
+                  value={part.cost_inr ?? ""}
+                  onChange={(e) =>
+                    modify({ cost_inr: quantity(e.target.value) })
+                  }
+                />
+              </label>
+              <label>
+                Source or price date
+                <input
+                  maxLength={80}
+                  value={part.source_note ?? ""}
+                  onChange={(e) =>
+                    modify({ source_note: e.target.value.trimStart() || null })
+                  }
+                />
+              </label>
+            </div>
+            <Tags
+              name="Capabilities"
+              tags={part.capabilities}
+              set={(capabilities) => modify({ capabilities })}
+            />
+            {part.ports.map((p) => {
+              const key = p.direction === "in" ? "max_v" : "voltage_v";
+              return (
+                <div key={p.id} className="pair">
+                  <label>
+                    <b>{p.direction === "in" ? "IN" : "OUT"}</b> {p.id} ·{" "}
+                    {p.kind} {p.direction}{" "}
+                    {p.kind === "power" && (
+                      <>
+                        {p.direction === "in" ? "limit" : "supply"} (V)
+                        <input
+                          type="number"
+                          step="any"
+                          value={p[key] ?? ""}
+                          onChange={(e) =>
+                            modify({
+                              ports: part.ports.map((q) =>
+                                q === p
+                                  ? { ...p, [key]: quantity(e.target.value) }
+                                  : q,
+                              ),
+                            })
+                          }
+                        />
+                      </>
+                    )}
+                  </label>
                   {p.kind === "power" && (
-                    <>
-                      {p.direction === "in" ? "limit" : "supply"} (V)
+                    <label>
+                      {p.direction === "out" ? "Rating" : "Demand"} (A)
                       <input
                         type="number"
+                        min="0"
                         step="any"
-                        value={p[key] ?? ""}
+                        value={p.current_a ?? ""}
                         onChange={(e) =>
                           modify({
                             ports: part.ports.map((q) =>
                               q === p
-                                ? { ...p, [key]: quantity(e.target.value) }
+                                ? { ...q, current_a: quantity(e.target.value) }
                                 : q,
                             ),
                           })
                         }
                       />
-                    </>
+                    </label>
                   )}
-                </label>
-                {p.kind === "power" && (
-                  <label>
-                    {p.direction === "out" ? "Rating" : "Demand"} (A)
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={p.current_a ?? ""}
-                      onChange={(e) =>
-                        modify({
-                          ports: part.ports.map((q) =>
-                            q === p
-                              ? { ...q, current_a: quantity(e.target.value) }
-                              : q,
-                          ),
-                        })
-                      }
-                    />
-                  </label>
-                )}
-                <button className="link" onClick={() => remove(p.id)}>
-                  Remove port
-                </button>
-              </div>
-            );
-          })}
-          <div className="pair">
-            <select
-              aria-label="Port type"
-              value={kind}
-              onChange={(e) => type(e.target.value)}
-            >
-              {Object.keys(colors).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Direction"
-              value={dir}
-              onChange={(e) => direction(e.target.value)}
-            >
-              <option>in</option>
-              <option>out</option>
-            </select>
-            <button
-              onClick={() => {
-                let i = 1;
-                while (part.ports.some((p) => p.id === dir + i)) i++;
-                modify({
-                  ports: [...part.ports, { id: dir + i, kind, direction: dir }],
-                });
-              }}
-            >
-              Add port
+                  <button className="link" onClick={() => remove(p.id)}>
+                    Remove port
+                  </button>
+                </div>
+              );
+            })}
+            <div className="pair">
+              <select
+                aria-label="Port type"
+                value={kind}
+                onChange={(e) => type(e.target.value)}
+              >
+                {Object.keys(colors).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Direction"
+                value={dir}
+                onChange={(e) => direction(e.target.value)}
+              >
+                <option>in</option>
+                <option>out</option>
+              </select>
+              <button
+                onClick={() => {
+                  let i = 1;
+                  while (part.ports.some((p) => p.id === dir + i)) i++;
+                  modify({
+                    ports: [
+                      ...part.ports,
+                      { id: dir + i, kind, direction: dir },
+                    ],
+                  });
+                }}
+              >
+                Add port
+              </button>
+            </div>
+            <button className="link" onClick={() => remove()}>
+              Remove component and wires
             </button>
           </div>
-          <button className="link" onClick={() => remove()}>
-            Remove component and wires
-          </button>
-        </div>
-      )}
-      {d.connections.map((e, i) => {
-        const name = (end: End) =>
-          d.nodes.find((n) => n.id === end.node)?.label + " / " + end.port;
-        return (
-          <button
-            key={i}
-            className="link"
-            onClick={() =>
-              update({ connections: d.connections.filter((x) => x !== e) })
-            }
-          >
-            Disconnect {name(e.source)} → {name(e.target)}
-          </button>
-        );
-      })}
-      <details>
-        <summary>Design requirements</summary>
-        <label>
-          Project budget (INR)
-          <input
-            type="number"
-            min="0"
-            step=".01"
-            value={d.budget_inr ?? ""}
-            onChange={(e) => update({ budget_inr: quantity(e.target.value) })}
-          />
-        </label>
-        {rover && (
-          <>
-            <p>
-              Steady uphill motion. Leave incline blank for level ground. Use
-              RPM measured at the loaded wheel.
-            </p>
-            {(
-              [
-                ["wheel_radius_m", "Wheel radius (m)"],
-                ["loaded_rpm", "Loaded RPM"],
-                ["incline_deg", "Incline (degrees)"],
-              ] as const
-            ).map(([key, name]) => (
-              <label key={key}>
-                {name}
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={d[key] ?? ""}
-                  onChange={(e) => update({ [key]: quantity(e.target.value) })}
-                />
-              </label>
-            ))}
-          </>
         )}
-        <Tags
-          name="Required capabilities"
-          tags={d.required_capabilities}
-          set={(required_capabilities) => update({ required_capabilities })}
-        />
-        <label>
-          Mass limit (kg)
-          <input
-            type="number"
-            step="any"
-            value={d.mass_limit_kg ?? ""}
-            onChange={(e) =>
-              update({ mass_limit_kg: quantity(e.target.value) })
-            }
-          />
-        </label>
-        {rover && (
+        <details>
+          <summary>Design requirements</summary>
           <label>
-            Rolling coefficient
+            Project budget (INR)
+            <input
+              type="number"
+              min="0"
+              step=".01"
+              value={d.budget_inr ?? ""}
+              onChange={(e) => update({ budget_inr: quantity(e.target.value) })}
+            />
+          </label>
+          {rover && (
+            <>
+              <p>
+                Steady uphill motion. Leave incline blank for level ground. Use
+                RPM measured at the loaded wheel.
+              </p>
+              {(
+                [
+                  ["wheel_radius_m", "Wheel radius (m)"],
+                  ["loaded_rpm", "Loaded RPM"],
+                  ["incline_deg", "Incline (degrees)"],
+                ] as const
+              ).map(([key, name]) => (
+                <label key={key}>
+                  {name}
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={d[key] ?? ""}
+                    onChange={(e) =>
+                      update({ [key]: quantity(e.target.value) })
+                    }
+                  />
+                </label>
+              ))}
+            </>
+          )}
+          <Tags
+            name="Required capabilities"
+            tags={d.required_capabilities}
+            set={(required_capabilities) => update({ required_capabilities })}
+          />
+          <label>
+            Mass limit (kg)
             <input
               type="number"
               step="any"
-              value={d.rolling_coefficient ?? ""}
+              value={d.mass_limit_kg ?? ""}
               onChange={(e) =>
-                update({ rolling_coefficient: quantity(e.target.value) })
+                update({ mass_limit_kg: quantity(e.target.value) })
               }
             />
           </label>
-        )}
-      </details>
-      <Energy plan={d.battery} save={(battery) => update({ battery })} />
-    </>
+          {rover && (
+            <label>
+              Rolling coefficient
+              <input
+                type="number"
+                step="any"
+                value={d.rolling_coefficient ?? ""}
+                onChange={(e) =>
+                  update({ rolling_coefficient: quantity(e.target.value) })
+                }
+              />
+            </label>
+          )}
+        </details>
+        <Energy plan={d.battery} save={(battery) => update({ battery })} />
+      </aside>
+    </div>
   );
 }
