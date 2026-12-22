@@ -43,10 +43,10 @@ Demo data vanishes on exit. The authenticated persistent mode described above
 requires your own running MongoDB. The test server never becomes your project database.
 
 Try Create project → Save revision → Run checks. The example deliberately exceeds
-a 5 V limit. Edit voltage_v to 5 in the synthetic example, save again and rerun.
+a 5 V limit. Select Supply and change its output to 5 V, save again and rerun.
 Measure path should return 5 m. Switching projects discards unsaved edits.
 
-frontend/src/main.tsx handles project selection (latest 100), JSON editing, checks
+frontend/src/main.tsx handles project selection (latest 100), visual editing, checks
 and CSV. frontend/src/styles.css styles the workspace. backend/buildcheck/__main__.py
 serves frontend/dist and the API on one loopback origin. Rebuild on this laptop with
 
@@ -69,3 +69,14 @@ A local Playwright smoke test exercised the built demo, voltage failure and 5 m 
 test_recovery.py injects an interruption and races eight saves. test_live.py also
 recreates a lagging head on disk and verifies repair after restart. Revision history
 is paged in groups of 50 using the exclusive before parameter.
+
+## Visual editing and history
+
+Editor.tsx uses React Flow. Add a component and add power, mechanical or signal
+ports. Drag between the round handles from output to input. A single input
+accepts one matching driver. The backend checks the saved snapshot again.
+Removing a port or component removes its attached wires in the draft.
+Drag cards to arrange them. Use the fit-view control to find off-screen parts.
+Choose Revision history to inspect or run checks on a prior snapshot. Saving
+always appends to the latest known head, even when editing an older snapshot.
+Reopen after a conflict. No automatic merge or autosave is performed.

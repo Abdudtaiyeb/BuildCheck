@@ -24,7 +24,13 @@ class Port(Model):
     max_v: Positive | None = None
 
 
+class Position(Model):
+    x: float = Field(ge=-1e6, le=1e6)
+    y: float = Field(ge=-1e6, le=1e6)
+
+
 class Node(Model):
+    position: Position | None = None
     id: Name
     label: Name
     ports: list[Port] = Field(default_factory=list, max_length=32)

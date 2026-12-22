@@ -1,3 +1,4 @@
+import { Editor } from "./Editor";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
@@ -54,6 +55,12 @@ function App() {
   const [name, rename] = useState("Bench rover");
   const [domain, setDomain] = useState("rover");
   const [design, edit] = useState("");
+  const [active, view] = useState<string | null>(null);
+  const [versions, setVersions] = useState<
+    { _id: string; number: number; created_at: string }[]
+  >([]);
+  const [dirty, mark] = useState(false);
+  const discard = () => !dirty || confirm("Discard unsaved changes?");
   const [csv, setCsv] = useState("t_s,x_m,y_m\n0,0,0\n1,3,4");
   const [result, show] = useState<any>();
   const [error, warn] = useState("");
@@ -84,6 +91,9 @@ function App() {
   async function open(p: Project) {
     const latest: Project = await request("projects/" + p._id);
     const rev = latest.head ? await request("revisions/" + latest.head) : null;
+    setVersions(await request("projects/" + p._id + "/revisions"));
+    view(latest.head);
+    mark(false);
     select(latest);
     edit(JSON.stringify(rev?.design ?? example, null, 2));
     show(null);
@@ -94,7 +104,7 @@ function App() {
       ...JSON.parse(design),
       expected_head: project.head,
     });
-    select({ ...project, head: rev._id });
+    await open(project);
     show(null);
     await refresh();
   }
@@ -125,6 +135,7 @@ function App() {
           <button
             onClick={() =>
               act(async () => {
+                if (!discard()) return;
                 await open(await request("projects", { name, domain }));
                 await refresh();
               })
@@ -137,7 +148,7 @@ function App() {
             <button
               className="link"
               key={p._id}
-              onClick={() => act(() => open(p))}
+              onClick={() => discard() && act(() => open(p))}
             >
               {p.name} · {p._id.slice(0, 6)}
             </button>
@@ -148,14 +159,65 @@ function App() {
             <section>
               <small>01　/　DESIGN　·　{project.domain}</small>
               <h2>{project.name}</h2>
-              <p>
-                Edit the JSON snapshot. New projects start with a 9 V supply and
-                a 5 V input. Save before checking.
-              </p>
-              <textarea
-                aria-label="Design"
+              <label>
+                Revision history
+                <select
+                  aria-label="Revision history"
+                  value={active ?? ""}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    if (discard())
+                      act(async () => {
+                        const rev = await request("revisions/" + id);
+                        view(id);
+                        mark(false);
+                        edit(JSON.stringify(rev.design));
+                        show(null);
+                      });
+                  }}
+                >
+                  {!active && <option value="">Example draft</option>}
+                  {versions.map((v) => (
+                    <option key={v._id} value={v._id}>
+                      Revision {v.number} ·{" "}
+                      {new Date(v.created_at).toLocaleString()}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {versions.length % 50 === 0 && versions.length > 0 && (
+                <button
+                  onClick={() =>
+                    act(async () => {
+                      const more = await request(
+                        "projects/" +
+                          project._id +
+                          "/revisions?before=" +
+                          versions.at(-1)!.number,
+                      );
+                      if (!more.length) warn("Beginning of history");
+                      else setVersions([...versions, ...more]);
+                    })
+                  }
+                >
+                  Older revisions
+                </button>
+              )}
+              {active !== project.head && (
+                <article>
+                  Viewing history. Saving creates a new revision from this
+                  snapshot.
+                </article>
+              )}
+              {dirty && <small>UNSAVED CHANGES</small>}
+              <Editor
+                key={project._id + active}
                 value={design}
-                onChange={(e) => edit(e.target.value)}
+                change={(s) => {
+                  mark(true);
+                  edit(s);
+                }}
+                rover={project.domain === "rover"}
               />
               <button onClick={() => act(save)}>Save revision</button>
             </section>
@@ -163,18 +225,15 @@ function App() {
               <small>02　/　EVIDENCE</small>
               <h2>Saved revision</h2>
               <p>
-                {project.head?.slice(0, 8) ?? "No revision yet"} · unsaved edits
+                {active?.slice(0, 8) ?? "No revision yet"} · unsaved edits
                 excluded
               </p>
               <button
-                disabled={!project.head}
+                disabled={!active}
                 onClick={() =>
                   act(async () =>
                     show(
-                      await request(
-                        "revisions/" + project.head + "/validate",
-                        {},
-                      ),
+                      await request("revisions/" + active + "/validate", {}),
                     ),
                   )
                 }
@@ -203,12 +262,10 @@ function App() {
                 onChange={(e) => setCsv(e.target.value)}
               />
               <button
-                disabled={!project.head}
+                disabled={!active}
                 onClick={() =>
                   act(async () =>
-                    show(
-                      await request("revisions/" + project.head + "/csv", csv),
-                    ),
+                    show(await request("revisions/" + active + "/csv", csv)),
                   )
                 }
               >

@@ -114,3 +114,62 @@ article,
     grid-template-columns: 1fr;
   }
 }
+.canvas {
+  height: 340px;
+  border: 1px solid #c7d9d6;
+  border-radius: 12px;
+  background: #f1f7f6;
+  overflow: hidden;
+}
+.canvas button {
+  margin: 0;
+  color: #173339;
+}
+.part {
+  background: white;
+  border: 2px solid #94aba9;
+  border-radius: 12px;
+  padding: 12px 0;
+  width: 184px;
+  text-align: center;
+  font-size: 14px;
+}
+.selected .part {
+  border-color: #046854;
+  box-shadow: 0 0 0 5px #aadaca80;
+}
+.part > div {
+  padding: 5px 14px;
+}
+.pair {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pair > * {
+  flex: 1;
+  min-width: 0;
+}
+.inspector {
+  background: #f1f7f6;
+  border-radius: 12px;
+  padding: 14px;
+}
+label,
+summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+summary {
+  cursor: pointer;
+}
+fieldset:disabled .canvas {
+  pointer-events: none;
+}
+@media (min-width: 941px) {
+  fieldset {
+    max-width: 1700px;
+    grid-template-columns: 220px minmax(360px, 1.9fr) minmax(270px, 1fr);
+    padding: 0 2vw;
+  }
+}

@@ -1,0 +1,398 @@
+import { useState, useEffect } from "react";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  Handle,
+  Position,
+  useUpdateNodeInternals,
+  MarkerType,
+  type Connection,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+type Port = {
+  id: string;
+  kind: string;
+  direction: string;
+  voltage_v?: number | null;
+  max_v?: number | null;
+};
+type Part = {
+  id: string;
+  label: string;
+  mass_kg?: number | null;
+  ports: Port[];
+  position?: { x: number; y: number };
+  capabilities?: string[];
+};
+type End = { node: string; port: string };
+type Design = {
+  nodes: Part[];
+  connections: { source: End; target: End }[];
+  mass_limit_kg?: number | null;
+  rolling_coefficient?: number | null;
+  required_capabilities?: string[];
+};
+const colors: Record<string, string> = {
+  power: "#bf590d",
+  signal: "#2163bc",
+  mechanical: "#047564",
+};
+function Card({ id, data }: { id: string; data: Part }) {
+  const update = useUpdateNodeInternals();
+  useEffect(() => update(id), [data.ports, id, update]);
+  return (
+    <div className="part">
+      <strong>{data.label}</strong>
+      <div>{data.mass_kg ?? "?"} kg</div>
+      {data.ports.map((p) => (
+        <div
+          key={p.id}
+          style={{
+            position: "relative",
+            textAlign: p.direction === "in" ? "left" : "right",
+            color: colors[p.kind],
+          }}
+        >
+          <Handle
+            id={p.id}
+            type={p.direction === "in" ? "target" : "source"}
+            position={p.direction === "in" ? Position.Left : Position.Right}
+            style={{ background: colors[p.kind], width: 14, height: 14 }}
+          />
+          {p.id} · {p.kind}{" "}
+          {p.kind === "power"
+            ? ((p.direction === "out" ? p.voltage_v : p.max_v) ?? "?") + " V"
+            : ""}
+        </div>
+      ))}
+    </div>
+  );
+}
+const nodeTypes = { part: Card };
+function quantity(s: string) {
+  return s === "" ? null : Number(s);
+}
+function Tags({
+  name,
+  tags,
+  set,
+}: {
+  name: string;
+  tags?: string[];
+  set: (v: string[]) => void;
+}) {
+  return (
+    <label>
+      {name} (comma separated)
+      <input
+        key={JSON.stringify(tags)}
+        defaultValue={tags?.join(", ")}
+        onBlur={(e) =>
+          set(
+            e.target.value
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          )
+        }
+      />
+    </label>
+  );
+}
+export function Editor({
+  value,
+  change,
+  rover,
+}: {
+  value: string;
+  change: (s: string) => void;
+  rover: boolean;
+}) {
+  const d: Design = JSON.parse(value);
+  const [selected, choose] = useState(d.nodes[0]?.id);
+  const [kind, type] = useState("power");
+  const [dir, direction] = useState("in");
+  const [error, warn] = useState("");
+  const part = d.nodes.find((n) => n.id === selected);
+  function update(fields: Partial<Design>) {
+    change(JSON.stringify({ ...d, ...fields }));
+  }
+  function modify(fields: Partial<Part>) {
+    update({
+      nodes: d.nodes.map((n) => (n === part ? { ...n, ...fields } : n)),
+    });
+  }
+  function add() {
+    const id = crypto.randomUUID();
+    update({
+      nodes: [
+        ...d.nodes,
+        { id, label: "Part " + (d.nodes.length + 1), ports: [] },
+      ],
+    });
+    choose(id);
+  }
+  function remove(port?: string) {
+    const keep = (e: End) => e.node !== selected || (port && e.port !== port);
+    update({
+      nodes: port
+        ? d.nodes.map((n) =>
+            n === part
+              ? { ...n, ports: n.ports.filter((p) => p.id !== port) }
+              : n,
+          )
+        : d.nodes.filter((n) => n !== part),
+      connections: d.connections.filter(
+        (e) => keep(e.source) && keep(e.target),
+      ),
+    });
+  }
+  function connect(c: Connection) {
+    const a = d.nodes
+      .find((n) => n.id === c.source)
+      ?.ports.find((p) => p.id === c.sourceHandle);
+    const b = d.nodes
+      .find((n) => n.id === c.target)
+      ?.ports.find((p) => p.id === c.targetHandle);
+    if (
+      !a ||
+      !b ||
+      a.kind !== b.kind ||
+      a.direction !== "out" ||
+      b.direction !== "in" ||
+      c.source === c.target
+    )
+      return warn(
+        "Connect matching output and input types on different parts.",
+      );
+    if (
+      d.connections.some(
+        (e) => e.target.node === c.target && e.target.port === b.id,
+      )
+    )
+      return warn("Disconnect the existing driver first.");
+    warn("");
+    update({
+      connections: [
+        ...d.connections,
+        {
+          source: { node: c.source, port: a.id },
+          target: { node: c.target, port: b.id },
+        },
+      ],
+    });
+  }
+  return (
+    <>
+      <p>
+        Drag from a right output to a matching left input. Select a part to edit
+        it.
+      </p>
+      <div className="canvas">
+        <ReactFlow
+          fitView
+          fitViewOptions={{ maxZoom: 1, padding: 0.16 }}
+          nodeTypes={nodeTypes}
+          nodes={d.nodes.map((n, i) => ({
+            id: n.id,
+            type: "part",
+            data: n,
+            selected: n === part,
+            position: n.position ?? {
+              x: (i % 2) * 260,
+              y: Math.floor(i / 2) * 210,
+            },
+          }))}
+          edges={d.connections.map((e, i) => ({
+            id: String(i),
+            source: e.source.node,
+            sourceHandle: e.source.port,
+            target: e.target.node,
+            targetHandle: e.target.port,
+            markerEnd: { type: MarkerType.ArrowClosed },
+            style: { stroke: "#176f62", strokeWidth: 3 },
+          }))}
+          onNodesChange={(changes) => {
+            const moves = changes.filter(
+              (c) => c.type === "position" && c.position,
+            );
+            if (moves.length)
+              update({
+                nodes: d.nodes.map((n) => {
+                  const m = moves.find(
+                    (c) => c.type === "position" && c.id === n.id,
+                  );
+                  return m?.type === "position"
+                    ? { ...n, position: m.position }
+                    : n;
+                }),
+              });
+          }}
+          onNodeClick={(_, n) => choose(n.id)}
+          onConnect={connect}
+          deleteKeyCode={null}
+        >
+          <Background />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </div>
+      {error && <article role="alert">{error}</article>}
+      <div className="pair">
+        <select
+          aria-label="Selected component"
+          value={part?.id ?? ""}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="">Choose component</option>
+          {d.nodes.map((n, i) => (
+            <option key={n.id} value={n.id}>
+              {i + 1} · {n.label}
+            </option>
+          ))}
+        </select>
+        <button onClick={add}>Add component</button>
+      </div>
+      {part && (
+        <div key={part.id} className="inspector">
+          <div className="pair">
+            <label>
+              Component name
+              <input
+                maxLength={80}
+                value={part.label}
+                onChange={(e) => modify({ label: e.target.value })}
+              />
+            </label>
+            <label>
+              Mass (kg)
+              <input
+                type="number"
+                step="any"
+                value={part.mass_kg ?? ""}
+                onChange={(e) => modify({ mass_kg: quantity(e.target.value) })}
+              />
+            </label>
+          </div>
+          <Tags
+            name="Capabilities"
+            tags={part.capabilities}
+            set={(capabilities) => modify({ capabilities })}
+          />
+          {part.ports.map((p) => {
+            const key = p.direction === "in" ? "max_v" : "voltage_v";
+            return (
+              <div key={p.id} className="pair">
+                <label>
+                  {p.id} · {p.kind} {p.direction}{" "}
+                  {p.kind === "power" && (
+                    <>
+                      {p.direction === "in" ? "limit" : "supply"} (V)
+                      <input
+                        type="number"
+                        step="any"
+                        value={p[key] ?? ""}
+                        onChange={(e) =>
+                          modify({
+                            ports: part.ports.map((q) =>
+                              q === p
+                                ? { ...p, [key]: quantity(e.target.value) }
+                                : q,
+                            ),
+                          })
+                        }
+                      />
+                    </>
+                  )}
+                </label>
+                <button className="link" onClick={() => remove(p.id)}>
+                  Remove port
+                </button>
+              </div>
+            );
+          })}
+          <div className="pair">
+            <select
+              aria-label="Port type"
+              value={kind}
+              onChange={(e) => type(e.target.value)}
+            >
+              {Object.keys(colors).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Direction"
+              value={dir}
+              onChange={(e) => direction(e.target.value)}
+            >
+              <option>in</option>
+              <option>out</option>
+            </select>
+            <button
+              onClick={() => {
+                let i = 1;
+                while (part.ports.some((p) => p.id === dir + i)) i++;
+                modify({
+                  ports: [...part.ports, { id: dir + i, kind, direction: dir }],
+                });
+              }}
+            >
+              Add port
+            </button>
+          </div>
+          <button className="link" onClick={() => remove()}>
+            Remove component and wires
+          </button>
+        </div>
+      )}
+      {d.connections.map((e, i) => {
+        const name = (end: End) =>
+          d.nodes.find((n) => n.id === end.node)?.label + " / " + end.port;
+        return (
+          <button
+            key={i}
+            className="link"
+            onClick={() =>
+              update({ connections: d.connections.filter((x) => x !== e) })
+            }
+          >
+            Disconnect {name(e.source)} → {name(e.target)}
+          </button>
+        );
+      })}
+      <details>
+        <summary>Design requirements</summary>
+        <Tags
+          name="Required capabilities"
+          tags={d.required_capabilities}
+          set={(required_capabilities) => update({ required_capabilities })}
+        />
+        <label>
+          Mass limit (kg)
+          <input
+            type="number"
+            step="any"
+            value={d.mass_limit_kg ?? ""}
+            onChange={(e) =>
+              update({ mass_limit_kg: quantity(e.target.value) })
+            }
+          />
+        </label>
+        {rover && (
+          <label>
+            Rolling coefficient
+            <input
+              type="number"
+              step="any"
+              value={d.rolling_coefficient ?? ""}
+              onChange={(e) =>
+                update({ rolling_coefficient: quantity(e.target.value) })
+              }
+            />
+          </label>
+        )}
+      </details>
+    </>
+  );
+}
