@@ -129,6 +129,14 @@ def create_app(db, token, demo=False):
         db.runs.insert_one(run)
         return run
 
+    @app.get("/api/revisions/{key}/latest-check")
+    def latest_check(key: UUID):
+        Repo(db).get("revisions", key)
+        return db.runs.find_one(
+            {"revision_id": str(key), "findings": {"$exists": True}},
+            sort=[("created_at", -1), ("_id", -1)],
+        )
+
     @app.get("/api/runs/{key}")
     def run(key: UUID):
         return Repo(db).get("runs", key)

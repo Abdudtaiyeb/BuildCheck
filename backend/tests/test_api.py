@@ -58,6 +58,7 @@ def test_saved_analysis(api):
     }
     rev = api.post(f"/api/projects/{key}/revisions", json=data).json()["_id"]
     path = "/api/revisions/" + rev
+    assert api.get(path + "/latest-check").json() is None
     run = api.post(path + "/validate").json()
     assert run["metrics"]["rolling_force_n"] == pytest.approx(1.96133)
     assert run["findings"][0]["status"] == "FAIL"
@@ -66,6 +67,7 @@ def test_saved_analysis(api):
         api.post(path + "/csv", json="t_s,x_m,y_m\n0,1,2\n1,4,6").json()["distance_m"]
         == 5
     )
+    assert api.get(path + "/latest-check").json() == run
 
 
 def test_trial_history(api):
