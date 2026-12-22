@@ -8,11 +8,43 @@ from .energy import estimate
 from .models import Design
 
 
+ENGINE_VERSION = "1.1"
+
+
+def ceiling(actual: float | None, limit: float | None, unit: str, *, partial=False):
+    """A partial sum can prove an overrun, never a remaining allowance."""
+    margin = None if partial or actual is None or limit is None else limit - actual
+    if (
+        margin is not None
+        and unit != "V"
+        and unit != "kg"
+        and math.isclose(actual, limit, rel_tol=1e-12)
+    ):
+        margin = 0.0
+    return dict(
+        actual=actual, limit=limit, unit=unit, margin=margin, lower_bound=partial
+    )
+
+
 def evaluate(design: Design, rover: bool):
     findings = []
 
-    def note(rule, status, evidence):
-        findings.append({"rule": rule, "status": status, "evidence": evidence})
+    def note(rule, status, evidence, *refs: tuple[str, str], measurement=None):
+        links = [
+            dict(node=node, port=port)
+            for node, port in dict.fromkeys(refs)
+            if (node, port) in ports
+        ]
+        findings.append(
+            dict(
+                rule=rule,
+                status=status,
+                evidence=evidence,
+                rule_version=ENGINE_VERSION,
+                links=links,
+                measurement=measurement,
+            )
+        )
 
     ports = {(n.id, p.id): p for n in design.nodes for p in n.ports}
     connected = set()
@@ -32,10 +64,16 @@ def evaluate(design: Design, rover: bool):
             or (a.direction, b.direction) != ("out", "in")
             or a.kind != b.kind
         ):
-            note("wiring", "FAIL", label + ": check endpoints, direction and kind")
+            note(
+                "wiring",
+                "FAIL",
+                label + ": check endpoints, direction and kind",
+                source,
+                target,
+            )
             continue
         if target in connected:
-            note("wiring", "FAIL", label + ": input already connected")
+            note("wiring", "FAIL", label + ": input already connected", source, target)
             continue
         connected.add(target)
         if a.kind == "power":
@@ -45,16 +83,28 @@ def evaluate(design: Design, rover: bool):
                     "max_voltage",
                     "UNKNOWN",
                     label + ": supply voltage and input ceiling required",
+                    source,
+                    target,
+                    measurement=ceiling(a.voltage_v, b.max_v, "V"),
                 )
             else:
                 note(
                     "max_voltage",
                     "FAIL" if a.voltage_v > b.max_v else "PASS",
                     f"{label}: {a.voltage_v:g} V against {b.max_v:g} V maximum",
+                    source,
+                    target,
+                    measurement=ceiling(a.voltage_v, b.max_v, "V"),
                 )
     for source, amps in loads.items():
         limit = ports[source].current_a
         known = math.fsum(value for value in amps if value is not None)
+        reading = ceiling(
+            known if any(v is not None for v in amps) else None,
+            limit,
+            "A",
+            partial=None in amps,
+        )
         prefix = f"{labels[source[0]]} / {source[1]}: "
         if (
             limit is not None
@@ -65,22 +115,33 @@ def evaluate(design: Design, rover: bool):
                 "current",
                 "FAIL",
                 prefix + f"at least {known:g} A exceeds {limit:g} A output rating",
+                source,
+                measurement=reading,
             )
         elif limit is None or None in amps:
             note(
                 "current",
                 "UNKNOWN",
                 prefix + "enter the output rating and each connected input demand",
+                source,
+                measurement=reading,
             )
         else:
             note(
                 "current",
                 "PASS",
                 prefix + f"{known:g} A combined against {limit:g} A rating",
+                source,
+                measurement=reading,
             )
     for key, p in ports.items():
         if p.direction == "in" and key not in connected:
-            note("wiring", "UNKNOWN", f"Unconnected input {labels[key[0]]} / {key[1]}")
+            note(
+                "wiring",
+                "UNKNOWN",
+                f"Unconnected input {labels[key[0]]} / {key[1]}",
+                key,
+            )
     tags = {c for n in design.nodes for c in n.capabilities}
     for tag in design.required_capabilities:
         note(
@@ -95,12 +156,18 @@ def evaluate(design: Design, rover: bool):
     )
     metrics = {"mass_kg": mass}
     if mass is None:
-        note("mass", "UNKNOWN", "Enter all component masses")
+        note(
+            "mass",
+            "UNKNOWN",
+            "Enter all component masses",
+            measurement=ceiling(None, design.mass_limit_kg, "kg"),
+        )
     elif design.mass_limit_kg:
         note(
             "mass",
             "PASS" if mass <= design.mass_limit_kg else "FAIL",
             f"{mass:g} kg against {design.mass_limit_kg:g} kg limit",
+            measurement=ceiling(mass, design.mass_limit_kg, "kg"),
         )
     known = math.fsum(n.cost_inr for n in design.nodes if n.cost_inr is not None)
     complete = bool(design.nodes) and all(n.cost_inr is not None for n in design.nodes)
@@ -116,18 +183,36 @@ def evaluate(design: Design, rover: bool):
             "budget",
             "FAIL",
             f"Known items already cost ₹{known:.2f} against ₹{design.budget_inr:.2f}",
+            measurement=ceiling(
+                metrics["known_cost_inr"],
+                design.budget_inr,
+                "INR",
+                partial=not complete,
+            ),
         )
     elif not complete or design.budget_inr is None:
         note(
             "budget",
             "UNKNOWN",
             "Enter every item price and budget in INR, including taxes and delivery.",
+            measurement=ceiling(
+                metrics["known_cost_inr"],
+                design.budget_inr,
+                "INR",
+                partial=not complete,
+            ),
         )
     else:
         note(
             "budget",
             "PASS",
             f"Entered total ₹{known:.2f} within ₹{design.budget_inr:.2f}",
+            measurement=ceiling(
+                metrics["known_cost_inr"],
+                design.budget_inr,
+                "INR",
+                partial=not complete,
+            ),
         )
     if rover:
         c = design.rolling_coefficient
@@ -171,7 +256,12 @@ def evaluate(design: Design, rover: bool):
         s: sum(f["status"] == s for f in findings)
         for s in ("FAIL", "UNKNOWN", "CONDITIONAL", "TEST_REQUIRED", "PASS")
     }
-    return {"engine": "1.0", "counts": counts, "metrics": metrics, "findings": findings}
+    return {
+        "engine": ENGINE_VERSION,
+        "counts": counts,
+        "metrics": metrics,
+        "findings": findings,
+    }
 
 
 def analyze(raw, *, capture=False):
