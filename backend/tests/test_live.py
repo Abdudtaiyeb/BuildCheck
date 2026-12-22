@@ -51,6 +51,26 @@ def test_restart(tmp_path, monkeypatch):
             proc.terminate()
             proc.wait(timeout=20)
 
+    from pymongo.monitoring import CommandListener
+
+    commands = []
+
+    class Monitor(CommandListener):
+        def started(self, event):
+            if event.command_name in {"aggregate", "find", "getMore", "createIndexes"}:
+                commands.append(event.command_name)
+
+        def succeeded(self, event):
+            pass
+
+        def failed(self, event):
+            pass
+
+    monkeypatch.setattr(
+        "buildcheck.main.MongoClient",
+        lambda *a, **kw: MongoClient(*a, event_listeners=[Monitor()], **kw),
+    )
+
     def session():
         return TestClient(
             local("test", port=port),
@@ -90,6 +110,15 @@ def test_restart(tmp_path, monkeypatch):
                 {"_id": project["_id"]}, {"$set": {"head": first["_id"]}}
             )
     with server(), session() as api:
+
+        def summary():
+            return api.get("/api/dashboard").json()["items"][0]
+
+        assert summary()["head"] == second["_id"]
+        api.post("/api/revisions/" + first["_id"] + "/validate")
+        assert summary()["state"] == "Outdated"
+        api.post("/api/revisions/" + second["_id"] + "/validate")
+        assert summary()["check"]["revision_id"] == second["_id"]
         assert api.get(path).json()["head"] == second["_id"]
         assert api.get("/api/revisions/" + first["_id"]).json() == first
 
@@ -106,3 +135,22 @@ def test_restart(tmp_path, monkeypatch):
             ).json()["number"]
             == 3
         )
+
+        # Compare the equivalent current-check lookup using existing endpoints.
+        for i in range(11):
+            key = api.post("/api/projects", json={"name": f"Fixture {i}"}).json()["_id"]
+            rev = api.post(f"/api/projects/{key}/revisions", json=draft).json()["_id"]
+            api.post(f"/api/revisions/{rev}/validate")
+        commands.clear()
+        projects = api.get("/api/projects?limit=12").json()
+        for p in projects:
+            assert (
+                api.get("/api/revisions/" + p["head"] + "/latest-check").status_code
+                == 200
+            )
+        assert commands == ["find"] * 25
+        commands.clear()
+        page = api.get("/api/dashboard?limit=12").json()
+        assert len(page["items"]) == 12
+        assert commands == ["aggregate"]
+        assert sum(p["state"] == "Outdated" for p in page["items"]) == 1

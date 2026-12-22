@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from .dashboard import dashboard_router
 from .engine import analyze, evaluate
 from .models import Component, Design, Project
 from .portable import Archive, export_project, restore
@@ -16,6 +17,11 @@ from .repo import Conflict, Missing, Repo, TooLarge, record
 
 def create_app(db, token, demo=False):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    repo = Repo(db)
+    db.runs.create_index([("revision_id", 1), ("created_at", -1), ("_id", -1)])
+    db.projects.create_index([("created_at", -1), ("_id", -1)])
+    app.include_router(dashboard_router(db))
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -63,16 +69,16 @@ def create_app(db, token, demo=False):
 
     @app.get("/api/components/{identifier}")
     def component(identifier: UUID):
-        return Repo(db).get("components", identifier)
+        return repo.get("components", identifier)
 
     @app.post("/api/components", status_code=201)
     def publish(data: Component):
-        return Repo(db).publish(data)
+        return repo.publish(data)
 
     @app.get("/api/projects/{key}/export")
     def export(key: UUID):
         try:
-            return export_project(Repo(db), key)
+            return export_project(repo, key)
         except ValueError as exc:
             raise HTTPException(
                 422,
@@ -82,7 +88,7 @@ def create_app(db, token, demo=False):
     @app.post("/api/import", status_code=201)
     def import_copy(data: Archive):
         try:
-            return restore(Repo(db), data)
+            return restore(repo, data)
         except (ValueError, csv.Error, OverflowError) as exc:
             raise HTTPException(
                 422, "Invalid project file, checksum or trial data"
@@ -90,7 +96,7 @@ def create_app(db, token, demo=False):
 
     @app.post("/api/projects", status_code=201)
     def create(data: Project):
-        return Repo(db).create(data)
+        return repo.create(data)
 
     @app.get("/api/projects")
     def projects(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
@@ -103,23 +109,22 @@ def create_app(db, token, demo=False):
 
     @app.get("/api/projects/{key}")
     def project(key: UUID):
-        return Repo(db).get("projects", key)
+        return repo.get("projects", key)
 
     @app.get("/api/projects/{key}/revisions")
     def history(key: UUID, before: int = Query(2**53, ge=1, le=2**53)):
-        return Repo(db).history(key, before)
+        return repo.history(key, before)
 
     @app.post("/api/projects/{key}/revisions", status_code=201)
     def save(key: UUID, data: Design):
-        return Repo(db).save(key, data)
+        return repo.save(key, data)
 
     @app.get("/api/revisions/{key}")
     def revision(key: UUID):
-        return Repo(db).get("revisions", key)
+        return repo.get("revisions", key)
 
     @app.post("/api/revisions/{key}/validate")
     def validate(key: UUID):
-        repo = Repo(db)
         rev = repo.get("revisions", key)
         project = repo.get("projects", rev["project_id"])
         design = Design(expected_head=rev["parent"], **rev["design"])
@@ -131,7 +136,7 @@ def create_app(db, token, demo=False):
 
     @app.get("/api/revisions/{key}/latest-check")
     def latest_check(key: UUID):
-        Repo(db).get("revisions", key)
+        repo.get("revisions", key)
         return db.runs.find_one(
             {"revision_id": str(key), "findings": {"$exists": True}},
             sort=[("created_at", -1), ("_id", -1)],
@@ -139,11 +144,10 @@ def create_app(db, token, demo=False):
 
     @app.get("/api/runs/{key}")
     def run(key: UUID):
-        return Repo(db).get("runs", key)
+        return repo.get("runs", key)
 
     @app.get("/api/projects/{key}/reports/{run_id}")
     def report(key: UUID, run_id: UUID):
-        repo = Repo(db)
         run = repo.get("runs", run_id)
         revision = repo.get("revisions", run["revision_id"])
         if revision["project_id"] != str(key):
@@ -167,7 +171,7 @@ def create_app(db, token, demo=False):
 
     @app.get("/api/revisions/{key}/trials")
     def trials(key: UUID):
-        Repo(db).get("revisions", key)
+        repo.get("revisions", key)
         return list(
             db.runs.find(
                 {"revision_id": str(key), "samples": {"$exists": True}}, {"trace": 0}
@@ -178,7 +182,7 @@ def create_app(db, token, demo=False):
 
     @app.post("/api/revisions/{key}/csv")
     def experiment(key: UUID, raw: str = Body(max_length=100000)):
-        Repo(db).get("revisions", key)
+        repo.get("revisions", key)
         try:
             result = analyze(raw, capture=True)
         except (ValueError, csv.Error) as exc:
