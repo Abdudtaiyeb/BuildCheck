@@ -25,6 +25,19 @@ try {
   for (const name of ["Create project", "Save revision", "Run checks"])
     await page.getByRole("button", { name }).click();
   await page.getByText(/FAIL.*max_voltage/).waitFor();
+  const waiting = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download validation report" })
+    .click();
+  const file = await waiting;
+  const { readFile } = await import("node:fs/promises");
+  const report = JSON.parse(await readFile(await file.path(), "utf8"));
+  if (
+    report.run.findings[0].status !== "FAIL" ||
+    report.revision._id !== report.run.revision_id
+  )
+    throw Error("Invalid report");
+  console.log("Saved revision report passed");
   await page.getByRole("button", { name: "Measure path" }).click();
   await page.getByText(/distance_m.*5/).waitFor();
 

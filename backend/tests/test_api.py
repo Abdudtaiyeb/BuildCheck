@@ -92,3 +92,8 @@ def test_trial_history(api):
     assert api.get("/api/runs/" + run["_id"]).json()["trace"][-1] == [4, 100, 200]
     history = api.get(path + "/trials").json()
     assert len(history) == 1 and "trace" not in history[0]
+
+    report = api.get(f"/api/projects/{key}/reports/" + run["_id"]).json()
+    assert report["run"] == run and report["revision"]["_id"] == rev
+    other = api.post("/api/projects", json={"name": "Other"}).json()["_id"]
+    assert api.get(f"/api/projects/{other}/reports/" + run["_id"]).status_code == 404

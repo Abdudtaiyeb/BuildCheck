@@ -120,4 +120,11 @@ are involved. It requires the local tools above, which are outside Git.
 
 The browser workshop is a learning build. Native packaging, full catalog and
 requirement management, power and runtime models, calibrated automatic tracking,
-independent physical trials, report export and verified backups remain open.
+independent physical trials, formatted PDF reports and verified backups remain open.
+
+## Evidence export
+
+After checking a snapshot or measuring a path, download the current JSON report.
+It contains the saved revision, run ID, timestamps, metrics, findings or measured
+coordinates, and limitations. The server checks project ownership. Review project
+names and measured data before sharing. The report excludes unsaved edits and raw video.

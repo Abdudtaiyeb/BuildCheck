@@ -118,6 +118,20 @@ function App() {
     edit(JSON.stringify(rev?.design ?? example, null, 2));
     show(null);
   }
+  async function download() {
+    if (!project || !result) return;
+    const report = await request(
+      "projects/" + project._id + "/reports/" + result._id,
+    );
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "buildcheck-" + result._id + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
   async function save() {
     if (!project) return;
     const rev = await request("projects/" + project._id + "/revisions", {
@@ -260,6 +274,11 @@ function App() {
               >
                 Run checks
               </button>
+              {result && (
+                <button className="link" onClick={() => act(download)}>
+                  Download {result.samples ? "trial" : "validation"} report
+                </button>
+              )}
               {result?.findings?.map((f: any, i: number) => (
                 <article key={i}>
                   <strong>

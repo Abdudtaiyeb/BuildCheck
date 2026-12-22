@@ -95,6 +95,30 @@ def create_app(db, token, demo=False):
     def run(key: UUID):
         return Repo(db).get("runs", key)
 
+    @app.get("/api/projects/{key}/reports/{run_id}")
+    def report(key: UUID, run_id: UUID):
+        repo = Repo(db)
+        run = repo.get("runs", run_id)
+        revision = repo.get("revisions", run["revision_id"])
+        if revision["project_id"] != str(key):
+            raise Missing
+        project = repo.get("projects", key)
+        return {
+            "format": "buildcheck-report-1",
+            "project": {
+                "id": str(key),
+                "name": project["name"],
+                "domain": project["domain"],
+            },
+            "revision": revision,
+            "run": run,
+            "limitations": [
+                "Educational estimate only. No safety approval.",
+                "Rolling resistance assumes level ground and constant coefficient.",
+                "XY samples use metres and seconds. Intervals over one second are excluded. Calibration is unverified.",
+            ],
+        }
+
     @app.get("/api/revisions/{key}/trials")
     def trials(key: UUID):
         Repo(db).get("revisions", key)
