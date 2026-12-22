@@ -1,6 +1,7 @@
-import pytest, mongomock
-from fastapi.testclient import TestClient
+import mongomock
+import pytest
 from buildcheck.main import create_app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -46,27 +47,27 @@ def test_saved_analysis(api):
         "_id"
     ]
     nodes = [
-        dict(
-            id="a",
-            label="Source",
-            mass_kg=1,
-            ports=[dict(id="p", kind="power", direction="out", voltage_v=9)],
-        ),
-        dict(
-            id="b",
-            label="Sensor",
-            mass_kg=1,
-            ports=[dict(id="p", kind="power", direction="in", max_v=5)],
-        ),
+        {
+            "id": "a",
+            "label": "Source",
+            "mass_kg": 1,
+            "ports": [{"id": "p", "kind": "power", "direction": "out", "voltage_v": 9}],
+        },
+        {
+            "id": "b",
+            "label": "Sensor",
+            "mass_kg": 1,
+            "ports": [{"id": "p", "kind": "power", "direction": "in", "max_v": 5}],
+        },
     ]
-    data = dict(
-        expected_head=None,
-        nodes=nodes,
-        connections=[
-            dict(source=dict(node="a", port="p"), target=dict(node="b", port="p"))
+    data = {
+        "expected_head": None,
+        "nodes": nodes,
+        "connections": [
+            {"source": {"node": "a", "port": "p"}, "target": {"node": "b", "port": "p"}}
         ],
-        rolling_coefficient=0.1,
-    )
+        "rolling_coefficient": 0.1,
+    }
     rev = api.post(f"/api/projects/{key}/revisions", json=data).json()["_id"]
     path = "/api/revisions/" + rev
     run = api.post(path + "/validate").json()

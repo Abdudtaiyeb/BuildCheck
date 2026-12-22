@@ -1,18 +1,19 @@
 import csv
-from fastapi import Body, HTTPException
-from .engine import evaluate, analyze
-from .repo import record
-import os, secrets
+import os
+import secrets
 from uuid import UUID
-from fastapi import FastAPI, Request, Query
+
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
-from .models import Project, Design
-from .repo import Repo, Missing, Conflict, TooLarge
+
+from .engine import analyze, evaluate
+from .models import Design, Project
+from .repo import Conflict, Missing, Repo, TooLarge, record
 
 
-def create_app(db, token):
+def create_app(db, token, demo=False):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -44,7 +45,10 @@ def create_app(db, token):
     @app.get("/api/health")
     def health():
         db.command("ping")
-        return {"ready": True}
+        return {
+            "ready": True,
+            "mode": "Temporary demo · data lost on exit" if demo else "Local MongoDB",
+        }
 
     @app.post("/api/projects", status_code=201)
     def create(data: Project):
@@ -101,10 +105,10 @@ def create_app(db, token):
     return app
 
 
-def local(token):
+def local(token, port=27017):
     client = MongoClient(
         "127.0.0.1",
-        27017,
+        port,
         username=os.environ["BUILDCHECK_USER"],
         password=os.environ["BUILDCHECK_PASSWORD"],
         authSource="buildcheck",

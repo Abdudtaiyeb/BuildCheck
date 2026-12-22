@@ -1,6 +1,9 @@
 """Pure checks on a single saved snapshot. SI units throughout."""
 
-import csv, io, math
+import csv
+import io
+import math
+
 from .models import Design
 
 
@@ -8,7 +11,7 @@ def evaluate(design: Design, rover: bool):
     findings = []
 
     def note(rule, status, evidence):
-        findings.append(dict(rule=rule, status=status, evidence=evidence))
+        findings.append({"rule": rule, "status": status, "evidence": evidence})
 
     ports = {(n.id, p.id): p for n in design.nodes for p in n.ports}
     connected = set()
@@ -78,7 +81,7 @@ def evaluate(design: Design, rover: bool):
                 "UNKNOWN",
                 "Level ground estimate requires mass and rolling coefficient",
             )
-    return dict(engine="0.1", metrics=metrics, findings=findings)
+    return {"engine": "0.1", "metrics": metrics, "findings": findings}
 
 
 def analyze(raw):
@@ -111,9 +114,9 @@ def analyze(raw):
         previous = (t, x, y)
     if count < 2:
         raise ValueError("Need at least two samples")
-    return dict(
-        samples=count,
-        distance_m=length if elapsed else None,
-        observed_s=elapsed,
-        gap_s=missing,
-    )
+    return {
+        "samples": count,
+        "distance_m": length if elapsed else None,
+        "observed_s": elapsed,
+        "gap_s": missing,
+    }

@@ -1,6 +1,7 @@
-from typing import Literal, Annotated
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Annotated, Literal
 from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Name = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\s].*$")]
 Positive = Annotated[float, Field(gt=0, le=1e8, strict=True)]
