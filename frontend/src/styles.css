@@ -747,3 +747,46 @@ figure {
     scroll-behavior: auto !important;
   }
 }
+.portLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.portLinks button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.portRow:focus {
+  outline: 3px solid #08796c;
+  outline-offset: 4px;
+  background: #e1f6ef;
+}
+.reading,
+.compare td {
+  font-variant-numeric: tabular-nums;
+}
+.compare {
+  max-height: 50vh;
+  overflow: auto;
+  margin-bottom: 20px;
+}
+.compare table {
+  table-layout: fixed;
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.compare :is(th, td) {
+  padding: 8px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #cbd8df;
+}
+.compare th:first-child {
+  width: 46%;
+}
+.compare thead {
+  position: sticky;
+  top: 0;
+  background: #e6f3f2;
+}

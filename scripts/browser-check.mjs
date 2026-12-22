@@ -96,6 +96,14 @@ try {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.evaluate(() => window.scrollTo(0, 0));
   };
+  if (
+    await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .some((entry) => entry.name.includes("/assets/Editor-")),
+    )
+  )
+    throw Error("Editor eagerly loaded");
   await click("Create project");
   await page.locator(".react-flow__node").first().waitFor();
   if (!(await page.getByRole("button", { name: "Run checks" }).isDisabled()))
@@ -184,6 +192,10 @@ try {
     await box.press("ArrowDown");
   }
   await page.getByRole("button", { name: "Connect wire" }).press("Enter");
+  await page.getByRole("combobox", { name: /^Output/ }).press("ArrowDown");
+  await page.getByText(/Disconnect its driver first/).waitFor();
+  if (!(await page.getByRole("button", { name: "Connect wire" }).isDisabled()))
+    throw Error("Duplicate driver allowed");
   await click(/Disconnect Supply/);
   console.log("Keyboard wiring passed");
   const wire = async () => {
@@ -228,6 +240,14 @@ try {
   if ((await page.getByLabel(/supply .V./i).inputValue()) !== "5")
     throw Error("Draft lost after conflict");
   await click("Dismiss");
+  await click(/^Checks/);
+  if (
+    !(await page
+      .getByRole("button", { name: "Locate meter / in" })
+      .isDisabled())
+  )
+    throw Error("Stale link enabled");
+  await click(/^Design$/);
   await click("Save revision");
   await click("Run checks");
   await finding("CONDITIONAL", "battery");
@@ -235,9 +255,49 @@ try {
   await finding("FAIL", "budget");
   await page.getByText(/0.3142 m.s/).waitFor();
   await click("History");
+  const voltageRow = page
+    .locator(".compare tr")
+    .filter({ hasText: "voltage_v" });
+  await voltageRow.waitFor();
+  if ((await voltageRow.locator("td").allTextContents()).join(",") !== "9,5")
+    throw Error("Revision comparison lost voltage");
   await page.getByLabel("Revision history").selectOption({ index: 1 });
+  await click(/^Checks/);
+  await click("View last saved check");
+  await finding("FAIL", "max_voltage");
   await click("Run checks");
   await finding("FAIL", "max_voltage");
+  await page.getByText(/Margin -4 V/).waitFor();
+  await page.getByRole("button", { name: "Locate meter / in" }).press("Enter");
+  await page.locator('.portRow[aria-label="meter / in"]:focus').waitFor();
+  if ((await page.getByLabel("Component name").inputValue()) !== "Meter")
+    throw Error("Wrong endpoint");
+  await click(/^Checks/);
+  await page.route(
+    "**/api/revisions/*/validate",
+    async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.engine = "1.0";
+      json.findings = json.findings.map(({ rule, status, evidence }) => ({
+        rule,
+        status,
+        evidence,
+      }));
+      await route.fulfill({ response, json });
+    },
+    { times: 1 },
+  );
+  await click("Run checks");
+  await page
+    .getByText(/Legacy result/)
+    .first()
+    .waitFor();
+  if (await page.locator(".portLinks button").count())
+    throw Error("Invented legacy link");
+  console.log(
+    "Stale evidence, comparison, exact keyboard focus and legacy results passed",
+  );
   await click(/^Design$/);
   await click("Add component");
   await page.getByLabel("Component name").fill("Encoder");

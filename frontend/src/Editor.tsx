@@ -1,6 +1,7 @@
 import { Icon } from "./Visuals";
 import { Energy, type Battery } from "./Energy";
-import { useState, useEffect } from "react";
+import type { Endpoint } from "./Findings";
+import { useState, useEffect, useRef } from "react";
 import {
   ReactFlow,
   Background,
@@ -31,7 +32,7 @@ type Part = {
   position?: { x: number; y: number };
   capabilities?: string[];
 };
-type End = { node: string; port: string };
+type End = Endpoint;
 type Design = {
   budget_inr?: number | null;
   wheel_radius_m?: number | null;
@@ -112,24 +113,25 @@ function Tags({
       <input
         key={JSON.stringify(tags)}
         defaultValue={tags?.join(", ")}
-        onBlur={(e) =>
-          set(
-            e.target.value
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean),
-          )
-        }
+        onBlur={(e) => {
+          const next = e.target.value
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (JSON.stringify(next) !== JSON.stringify(tags ?? [])) set(next);
+        }}
       />
     </label>
   );
 }
 export function Editor({
   request,
+  focusPort,
   value,
   change,
   rover,
 }: {
+  focusPort?: Endpoint;
   request: (path: string, data?: unknown) => Promise<any>;
   value: string;
   change: (s: string) => void;
@@ -300,8 +302,57 @@ export function Editor({
     })),
   );
   const source = endpoints.find((e) => e.id === wire);
+  const blocked = (e: (typeof endpoints)[number]) =>
+    !source
+      ? ""
+      : e.node === source?.node
+        ? "Same part"
+        : e.p.kind !== source?.p.kind
+          ? "Wrong type"
+          : d.connections.some(
+                (c) => c.target.node === e.node && c.target.port === e.p.id,
+              )
+            ? "In use"
+            : "";
   const dest = endpoints.find((e) => e.id === target);
   const [collapsed, collapse] = useState(false);
+  const portRow = useRef<HTMLDivElement>(null);
+  const flow = useRef<{
+    fitView: (options: {
+      nodes: { id: string }[];
+      duration: number;
+      maxZoom: number;
+      padding: number;
+    }) => Promise<boolean>;
+  } | null>(null);
+  useEffect(() => {
+    if (!focusPort) return;
+    const { node, port } = focusPort;
+    if (
+      !d.nodes.some((n) => n.id === node && n.ports.some((p) => p.id === port))
+    ) {
+      warn("That port is unavailable. Check the saved revision again.");
+      return;
+    }
+    choose(node);
+    collapse(false);
+    warn("");
+    const frame = requestAnimationFrame(() => {
+      const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : 160;
+      flow.current?.fitView({
+        nodes: [{ id: node }],
+        duration,
+        maxZoom: 1,
+        padding: 0.2,
+      });
+      portRow.current?.focus({ preventScroll: true });
+      portRow.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusPort]);
+
   return (
     <div className={"studio" + (collapsed ? " wide" : "")}>
       <section className="board">
@@ -324,6 +375,9 @@ export function Editor({
         </div>
         <div className="canvas">
           <ReactFlow
+            onInit={(instance) => {
+              flow.current = instance;
+            }}
             fitView
             fitViewOptions={{ maxZoom: 1, padding: 0.16 }}
             nodeTypes={nodeTypes}
@@ -400,6 +454,19 @@ export function Editor({
         {error && <article role="alert">{error}</article>}
         <details>
           <summary>Connect ports</summary>
+          <div role="status">
+            {source &&
+              endpoints
+                .filter((e) => e.p.direction === "in" && blocked(e))
+                .map((e) => (
+                  <p key={e.id}>
+                    {e.label} · {blocked(e)}.{" "}
+                    {blocked(e) === "In use"
+                      ? "Disconnect its driver first."
+                      : "Choose a matching input on another component."}
+                  </p>
+                ))}
+          </div>
           <div className="pair">
             <label>
               Output
@@ -431,18 +498,7 @@ export function Editor({
                 {endpoints
                   .filter((e) => e.p.direction === "in")
                   .map((e) => {
-                    const reason =
-                      e.node === source?.node
-                        ? "Same part"
-                        : e.p.kind !== source?.p.kind
-                          ? "Wrong type"
-                          : d.connections.some(
-                                (c) =>
-                                  c.target.node === e.node &&
-                                  c.target.port === e.p.id,
-                              )
-                            ? "In use"
-                            : "";
+                    const reason = blocked(e);
                     return (
                       <option key={e.id} value={e.id} disabled={!!reason}>
                         {e.label}
@@ -606,7 +662,18 @@ export function Editor({
             {part.ports.map((p) => {
               const key = p.direction === "in" ? "max_v" : "voltage_v";
               return (
-                <div key={p.id} className="pair">
+                <div
+                  key={p.id}
+                  className="pair portRow"
+                  tabIndex={-1}
+                  role="group"
+                  aria-label={part.id + " / " + p.id}
+                  ref={
+                    focusPort?.node === part.id && focusPort.port === p.id
+                      ? portRow
+                      : null
+                  }
+                >
                   <label>
                     <b>{p.direction === "in" ? "IN" : "OUT"}</b> {p.id} ·{" "}
                     {p.kind} {p.direction}{" "}

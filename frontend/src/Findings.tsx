@@ -6,12 +6,37 @@ const badges = {
   PASS: ["✓", "Passed"],
 };
 type Status = keyof typeof badges;
+export type Endpoint = { node: string; port: string };
+type Reading = {
+  actual: number | null;
+  limit: number | null;
+  margin: number | null;
+  unit: string;
+  lower_bound: boolean;
+};
+function ReadingLine({ reading: r }: { reading: Reading }) {
+  const fmt = (v: number | null) =>
+    v == null ? "Unknown" : Number(v.toPrecision(6)) + " " + r.unit;
+  return (
+    <p className="reading">
+      Actual {r.lower_bound && r.actual != null ? "≥ " : ""}
+      {fmt(r.actual)} · Limit {fmt(r.limit)} · Margin {fmt(r.margin)}
+    </p>
+  );
+}
 export type Run = {
   _id: string;
   revision_id: string;
   engine: string;
   counts: Record<Status, number>;
-  findings: { status: Status; rule: string; evidence: string }[];
+  findings: {
+    status: Status;
+    rule: string;
+    evidence: string;
+    rule_version?: string;
+    links?: Endpoint[];
+    measurement?: Reading | null;
+  }[];
   metrics: Record<string, number | number[] | null>;
 };
 const units: Record<string, string> = {
@@ -53,10 +78,12 @@ export function Findings({
   run,
   revision,
   dirty,
+  locate,
 }: {
   run: Run;
   revision: string;
   dirty: boolean;
+  locate: (end: Endpoint) => void;
 }) {
   const order = Object.keys(badges) as Status[];
   return (
@@ -99,6 +126,22 @@ export function Findings({
                   {f.rule.replaceAll("_", " ")}
                 </strong>
                 <p>{f.evidence}</p>
+                {f.measurement && <ReadingLine reading={f.measurement} />}
+                <small>
+                  {f.rule} ·{" "}
+                  {f.rule_version ? "v" + f.rule_version : "Legacy result"}
+                </small>
+                <div className="portLinks">
+                  {f.links?.map((end) => (
+                    <button
+                      key={JSON.stringify(end)}
+                      disabled={dirty}
+                      onClick={() => locate(end)}
+                    >
+                      Locate {end.node} / {end.port}
+                    </button>
+                  ))}
+                </div>
               </article>
             )),
         )}

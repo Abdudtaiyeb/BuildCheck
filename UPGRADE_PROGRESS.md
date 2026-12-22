@@ -40,3 +40,25 @@ Reserve --release for a rebuilt package containing this UI. The existing V1 bund
 ## Next checkpoint
 
 Verify inspector focus and invalid-port explanations with keyboard-only interaction. Then link findings to specific ports and compare revisions while keeping historical results readable. Manual accessibility review, native end-to-end editing and repackaging remain pending.
+
+# Module 2 · Evidence and history
+
+## Try it in demo mode
+
+1. Save the example as R1 and run checks. The voltage evidence shows 9 V, a 5 V ceiling and a −4 V margin. Locate meter / in to focus the exact inspector row. The graph zoom takes 160 ms or skips animation with reduced motion.
+2. Edit the supply to 5 V. Links to the checked snapshot are disabled while editing. Save R2 and open History. Compare against R1 to see voltage_v change from 9 to 5. Both columns use saved snapshots fetched with GET. Draft changes are excluded.
+3. Select R1, open Checks and choose View last saved check. This reads the latest validation for R1 without creating another run. Older findings remain readable without inferred links. Running checks again uses the current engine.
+
+## Contracts and limits
+
+Engine 1.1 attaches rule_version (shared engine release), links identified by node and port IDs, and optional measurement data. Margin is limit minus actual for a complete ceiling check, with the existing current and budget comparison tolerance. Partial sums can give lower bounds, with no remaining margin claimed. Voltage, current, mass and budget support these readings. Other models retain narrative evidence. Missing endpoints produce no link to the absent port.
+
+GET /api/revisions/{key}/latest-check returns the latest validation or null and excludes trial runs. This is a single-result shortcut. Comparison.tsx compares saved design fields and connection counts, including layout positions. It does not compare validation outcomes. api.ts owns loopback requests and tab session handling. Editor.tsx loads on project open.
+
+## Measurements and coverage
+
+Vite entry JavaScript fell from 444.50 to 248.41 kB (143.84 to 79.63 kB gzip estimate). Opening a project adds 199.79 kB of editor JavaScript. Overall JavaScript rose slightly. Browser checks verify the dashboard defers editor requests. No startup latency claim.
+
+27 backend tests passed. Demo Chromium and isolated persistent Chrome passed the Module 1 suite plus occupied-input guidance, stale-link disabling after a simulated conflict, R1/R2 comparison, stored check retrieval, exact keyboard focus and simulated legacy response handling. Native demo and isolated persistent smoke checks verified startup and API access. Full native editing, manual accessibility review and release packaging remain pending.
+
+Next, show unchecked and outdated revisions on project cards and compare validation outcomes with rule versions visible.

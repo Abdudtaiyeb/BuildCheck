@@ -3,43 +3,17 @@ import { Findings, Metrics, type Run } from "./Findings";
 const areas = ["Design", "Checks", "Experiments", "History"] as const;
 type Area = (typeof areas)[number];
 import { Trial, Trace } from "./Trial";
-import { Editor } from "./Editor";
+
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-// Keep authentication scoped to this tab and loopback origin across refreshes.
-const key = "buildcheck-session";
-let session = location.hash.slice(1);
-try {
-  if (session) sessionStorage.setItem(key, session);
-  else session = sessionStorage.getItem(key) ?? "";
-} catch {
-  /* Storage may be disabled. The original fragment still works. */
-}
-window.addEventListener("hashchange", () => {
-  // Navigating to the same launch link changes only the fragment.
-  if (location.hash.length > 1) location.reload();
-});
-history.replaceState(null, "", "/");
-async function request(path: string, data?: unknown) {
-  const r = await fetch("/api/" + path, {
-    headers: { "X-Session": session, "Content-Type": "application/json" },
-    method: data === undefined ? "GET" : "POST",
-    body: JSON.stringify(data),
-  });
-  const value = await r.json();
-  if (r.status === 401)
-    throw Error(
-      "Session expired. Open the complete current terminal link, including # and the text after it.",
-    );
-  if (!r.ok)
-    throw Error(
-      Array.isArray(value.detail)
-        ? value.detail.map((e: any) => e.loc.join(".") + " " + e.msg).join("; ")
-        : value.detail,
-    );
-  return value;
-}
+import { request, hasSession } from "./api";
+import { Comparison } from "./Comparison";
+import type { Endpoint } from "./Findings";
+import { lazy, Suspense } from "react";
+const Editor = lazy(() =>
+  import("./Editor").then((m) => ({ default: m.Editor })),
+);
 type Project = {
   _id: string;
   name: string;
@@ -91,7 +65,9 @@ function App() {
     setArea(next);
     window.scrollTo(0, 0);
   }
+  const [focusPort, locate] = useState<Endpoint>();
   function clearResults() {
+    locate(undefined);
     setRun(null);
     show(null);
     compare(null);
@@ -150,7 +126,7 @@ function App() {
   }
   useEffect(() => {
     act(async () => {
-      if (!session)
+      if (!hasSession)
         throw Error(
           "Open the complete terminal link, including # and the text after it. Leave the terminal running.",
         );
@@ -442,22 +418,35 @@ function App() {
       ) : (
         <main className="workspace">
           <div hidden={area !== "Design"}>
-            <Editor
-              key={project._id + active}
-              request={request}
-              value={design}
-              change={(s) => {
-                mark(true);
-                edit(s);
-              }}
-              rover={project.domain === "rover"}
-            />
+            <Suspense fallback={<p role="status">Loading diagram…</p>}>
+              <Editor
+                focusPort={focusPort}
+                key={project._id + active}
+                request={request}
+                value={design}
+                change={(s) => {
+                  locate(undefined);
+                  mark(true);
+                  edit(s);
+                }}
+                rover={project.domain === "rover"}
+              />{" "}
+            </Suspense>
           </div>
           {area === "Checks" && (
             <section className="panel">
               {run ? (
                 <>
-                  <Findings run={run} revision={revision} dirty={dirty} />
+                  <Findings
+                    locate={(end) => {
+                      if (dirty || run.revision_id !== active) return;
+                      locate({ ...end });
+                      go("Design");
+                    }}
+                    run={run}
+                    revision={revision}
+                    dirty={dirty}
+                  />
                   <button onClick={() => act(() => download(run))}>
                     Download validation report
                   </button>
@@ -466,6 +455,26 @@ function App() {
                 <div className="empty">
                   <Icon name="checks" />
                   <h2>No checks in this session for {revision}</h2>
+                  {active && !dirty && (
+                    <button
+                      onClick={() =>
+                        act(async () => {
+                          const stored = await request(
+                            "revisions/" + active + "/latest-check",
+                          );
+                          if (!stored)
+                            throw Error("No saved check yet. Use Run checks.");
+                          if (stored.revision_id !== active)
+                            throw Error(
+                              "Unexpected revision. Please check again.",
+                            );
+                          setRun(stored);
+                        })
+                      }
+                    >
+                      View last saved check
+                    </button>
+                  )}
                   <p>
                     {pending
                       ? "Save the design to enable checks."
@@ -577,6 +586,9 @@ function App() {
           {area === "History" && (
             <section className="panel">
               <h2>History &amp; exports</h2>
+              {active && versions.length > 1 && (
+                <Comparison key={active} active={active} versions={versions} />
+              )}
               <label>
                 Revision history
                 <select
