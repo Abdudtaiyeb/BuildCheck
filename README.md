@@ -2,6 +2,27 @@
 
 Local educational design checks and experiment analysis. See [release checklist](RELEASE_CHECKLIST.md), [acceptance evidence](ACCEPTANCE.md) and [module notes](UPGRADE_PROGRESS.md). Keep private data and Guide_doc outside Git.
 
+## Try ten engineering templates
+
+In this source checkout, run `./BuildCheck` for the temporary desktop demo or `./BuildCheck --browser` for a private browser link. Open **Projects → Engineering templates**. Previewing does not create records. **Create editable copy** imports a fresh project with two saved revisions. The original packaged V2 launcher can use **Import project copy** with any extracted project JSON. Its interface is unchanged.
+
+Start with **RC Car**. In **History**, choose R1 and run checks to see the supply below the drive minimum. Choose R2, run checks again and compare results. In **Experiments**, select the longer trial and click **Open recorded trial**, then select the shorter baseline. Try an edit and save R3. Export your copy before closing a demo to keep your work.
+
+The remaining labs cover duplicate I2C addresses, display mass, shared current, reserve energy, protocol matching, budget, missing capabilities, overvoltage and stored power limits. All prices, specifications and trials are synthetic. Markers represent measured quantities for practice and are independent of the wheel and energy predictions. Update the phase plan separately after changing loads. Aircraft labs are stationary displays. The kart is a scale model. Checks do not establish physical safety, flight, buoyancy, kinematics or automatic operation.
+
+### Reproduce the kit and browser checks
+
+Use a fresh output path. The generator reads only the built-in definitions and uses the same engine as the app. It creates a guide and a ZIP with ten portable projects and twenty CSVs.
+
+    PYTHONPATH=backend .venv/bin/python scripts/export_templates.py .local/template-kit
+    .venv/bin/python -m zipfile -e .local/template-kit/BuildCheck_Engineering_Templates.zip .local/template-kit/unpacked
+    .venv/bin/python -m pytest backend -q
+    cp scripts/template-check.mjs .local/browser/template-check.mjs
+    node .local/browser/template-check.mjs
+    node .local/browser/template-check.mjs .local/template-kit/unpacked/projects
+
+The browser checks assume the built frontend, local Playwright Core, Chrome stable and, for the last command, the original V2 Linux package. Both checks use temporary demo data. The editable examples are defined in `backend/buildcheck/templates.py`. The picker is in `frontend/src/Templates.tsx`. The two read-only template routes use the existing session checks. Saving a copy reuses the existing archive importer.
+
 ## Start here
 
 On this laptop, open a terminal in the repository and run the packaged demo.
