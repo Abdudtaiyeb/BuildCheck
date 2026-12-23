@@ -15,6 +15,7 @@ from .engine import analyze, evaluate
 from .models import Component, Design, Project, TrialInput
 from .portable import Archive, export_project, restore
 from .repo import Conflict, Missing, Repo, TooLarge, record
+from .templates import BY_SLUG, EXAMPLES
 
 
 def create_app(db, token, demo=False):
@@ -51,6 +52,16 @@ def create_app(db, token, demo=False):
         (PyMongoError, 503, "Database unavailable"),
     ]:
         app.add_exception_handler(error, handler(status, message))
+
+    @app.get("/api/templates")
+    def templates():
+        return [item.preview() for item in EXAMPLES]
+
+    @app.get("/api/templates/{slug}")
+    def template(slug: str):
+        if slug not in BY_SLUG:
+            raise HTTPException(404, "Unknown template")
+        return BY_SLUG[slug].archive()
 
     @app.get("/api/health")
     def health():
