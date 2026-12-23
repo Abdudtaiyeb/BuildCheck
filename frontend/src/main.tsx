@@ -18,6 +18,7 @@ import { lazy, Suspense } from "react";
 const Editor = lazy(() =>
   import("./Editor").then((m) => ({ default: m.Editor })),
 );
+import { Templates } from "./Templates";
 import { Dashboard, type Project } from "./Dashboard";
 const example = {
   nodes: [
@@ -285,6 +286,15 @@ function App() {
             </div>
             <Rover />
           </div>
+          <Templates
+            create={(slug) =>
+              act(async () => {
+                if (!discard()) return;
+                const archive = await request("templates/" + slug);
+                await open(await request("import", archive));
+              })
+            }
+          />
           <div className="homeGrid">
             <section>
               <small>START A DESIGN</small>
@@ -492,7 +502,11 @@ function App() {
                       {trials.map((t) => (
                         <option key={t._id} value={t._id}>
                           {new Date(t.created_at).toLocaleTimeString()} ·{" "}
-                          {t.samples} samples · {t._id.slice(0, 5)}
+                          {t.samples} samples ·{" "}
+                          {t.distance_m == null
+                            ? "unknown"
+                            : Number(t.distance_m.toPrecision(5)) + " m"}{" "}
+                          · {t._id.slice(0, 5)}
                         </option>
                       ))}
                     </select>
