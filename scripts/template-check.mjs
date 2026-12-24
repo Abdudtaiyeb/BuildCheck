@@ -139,6 +139,104 @@ try {
     .waitFor();
   await page.getByText("0 parts · 0 wires").waitFor();
   console.log("Project choices, overrides and combined filters passed");
+  await page.setViewportSize({ width: 390, height: 850 });
+  const library = control("New component template");
+  const search = page.getByLabel("Search components");
+  const parts = await library.locator("option").allTextContents();
+  assert.equal(new Set(parts).size, 26);
+  assert.equal(await library.locator("optgroup").count(), 6);
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await search.fill("no-such-part");
+  assert.ok(
+    await page
+      .getByRole("button", { name: "Add component", exact: true })
+      .isDisabled(),
+  );
+  await click("+ Battery");
+  const volts = page.locator(".portRow input").first();
+  assert.equal(await volts.inputValue(), "");
+  await volts.fill("7.2");
+  await page.getByLabel("Component name").fill("Test pack");
+  await search.fill("MOTOR");
+  assert.equal(await library.inputValue(), "DC motor");
+  await click("Add component");
+  await click("+ Battery");
+  assert.equal(await volts.inputValue(), "");
+  await control("Selected component").selectOption({ index: 1 });
+  assert.equal(await volts.inputValue(), "7.2");
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.getByText("Connect ports", { exact: true }).click();
+  await control("Output").selectOption({ index: 1 });
+  await control("Input").selectOption({ index: 1 });
+  await click("Connect wire");
+  await page.getByText("3 parts · 1 wire").waitFor();
+  for (const name of parts.filter((n) => n !== "Battery" && n !== "DC motor")) {
+    await library.selectOption(name);
+    await click("Add component");
+  }
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/revisions"),
+  );
+  await click("Save revision");
+  const result = await saved;
+  assert.equal(result.status(), 201);
+  const { design } = await result.json();
+  assert.equal(design.nodes.length, 27);
+  assert.equal(new Set(design.nodes.map((p) => p.id)).size, 27);
+  assert.equal(design.nodes[0].ports[0].voltage_v, 7.2);
+  for (const part of design.nodes.slice(1)) {
+    for (const port of part.ports) {
+      assert.ok(["in", "out"].includes(port.direction));
+      assert.ok(["power", "signal", "mechanical"].includes(port.kind));
+      for (const k of [
+        "voltage_v",
+        "min_v",
+        "max_v",
+        "current_a",
+        "protocol",
+        "address",
+      ])
+        assert.equal(port[k], null);
+    }
+  }
+  const checked = page.waitForResponse((r) => r.url().endsWith("/validate"));
+  await click("Run checks");
+  const report = await (await checked).json();
+  assert.ok(
+    report.findings.some(
+      (f) => f.rule === "max_voltage" && f.status === "UNKNOWN",
+    ),
+  );
+  assert.equal(report.counts.FAIL, 0);
+  assert.equal(report.metrics.ideal_speed_m_s, undefined);
+  console.log(
+    "25 presets, custom part, independent battery copies, typed wiring and unknown ratings passed",
+  );
+  await click("‹ Projects");
+  await page
+    .locator(".projectRow")
+    .filter({ hasText: "Bench circuit" })
+    .click();
+  await page.getByText("27 parts · 1 wire").waitFor();
+  assert.equal(await volts.inputValue(), "7.2");
+  await click("History");
+  const downloading = page.waitForEvent("download");
+  await click("Export for earlier V2");
+  const { readFile } = await import("node:fs/promises");
+  const archive = JSON.parse(
+    await readFile(await (await downloading).path(), "utf8"),
+  );
+  const payload = JSON.parse(archive.payload);
+  assert.deepEqual(payload.project, {
+    name: "Bench circuit",
+    domain: "generic",
+  });
+  assert.equal(payload.revisions[0].design.nodes.length, 27);
+  console.log("Reopened 27 components and verified earlier V2 export");
   assert.deepEqual(errors, []);
 } finally {
   server.kill("SIGINT");

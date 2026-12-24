@@ -1,4 +1,5 @@
 import { Icon } from "./Visuals";
+import { ComponentLibrary, type Starter } from "./ComponentLibrary";
 import { Energy, type Battery } from "./Energy";
 import type { Endpoint } from "./Findings";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
@@ -182,18 +183,11 @@ export function Editor({
   }
   function insert() {
     if (!entry) return;
-    const id = crypto.randomUUID();
-    update({
-      nodes: [
-        ...d.nodes,
-        {
-          ...entry.part,
-          id,
-          based_on: { key: entry.key, version: entry.version },
-        },
-      ],
+    append({
+      ...entry.part,
+      id: crypto.randomUUID(),
+      based_on: { key: entry.key, version: entry.version },
     });
-    choose(id);
   }
   function update(fields: Partial<Design>) {
     change(JSON.stringify({ ...d, ...fields }));
@@ -203,36 +197,51 @@ export function Editor({
       nodes: d.nodes.map((n) => (n === part ? { ...n, ...fields } : n)),
     });
   }
-  const templates: Record<string, Port[]> = {
-    Blank: [],
-    "Power source": [{ id: "rail", kind: "power", direction: "out" }],
-    Sensor: [
-      { id: "supply", kind: "power", direction: "in" },
-      { id: "reading", kind: "signal", direction: "out" },
-    ],
-    Logger: [
-      { id: "supply", kind: "power", direction: "in" },
-      { id: "data", kind: "signal", direction: "in" },
-    ],
-    Wheel: [{ id: "axle", kind: "mechanical", direction: "in" }],
-  };
-  const [template, pick] = useState("Blank");
-  function add() {
+  function add(starter: Starter) {
     const id = crypto.randomUUID();
-    update({
-      nodes: [
-        ...d.nodes,
-        {
-          id,
-          label:
-            (template === "Blank" ? "Part" : template) +
-            " " +
-            (d.nodes.length + 1),
-          ports: templates[template],
-        },
-      ],
-    });
-    choose(id);
+    const label = starter.name === "Blank" ? "Part" : starter.name;
+    const item = {
+      id,
+      label: label + " " + (d.nodes.length + 1),
+      ports: starter.ports.map((p) => ({ ...p })),
+    };
+    append(item);
+  }
+  function append(item: Part) {
+    if (d.nodes.length >= 200)
+      return warn("Design limit reached (200 components).");
+    // Avoid covering an existing example node when appending to a custom layout.
+    const occupied = d.nodes.map((n, i) => ({
+      ...(n.position ?? { x: (i % 2) * 260, y: Math.floor(i / 2) * 210 }),
+      height: 120 + n.ports.length * 38,
+    }));
+    let x = 0,
+      y = 0;
+    for (let i = 0; i <= occupied.length * 10; i++) {
+      x = (i % 3) * 285;
+      y = Math.floor(i / 3) * 270;
+      if (
+        !occupied.some(
+          (p) =>
+            Math.abs(p.x - x) < 235 &&
+            y < p.y + p.height &&
+            y + 120 + item.ports.length * 38 > p.y,
+        )
+      )
+        break;
+    }
+    const nodes = [...d.nodes, { ...item, position: { x, y } }];
+    update({ nodes });
+    choose(item.id);
+    warn("");
+    requestAnimationFrame(() =>
+      flow.current?.fitView({
+        nodes: nodes.map((n) => ({ id: n.id })),
+        padding: 0.16,
+        duration: 0,
+        maxZoom: 1,
+      }),
+    );
   }
   function remove(port?: string) {
     const affected = d.connections.filter((e) =>
@@ -368,7 +377,9 @@ export function Editor({
             <h2>Diagram</h2>
           </div>
           <span>
-            {d.nodes.length} parts · {d.connections.length} wires
+            {d.nodes.length} {d.nodes.length === 1 ? "part" : "parts"} ·{" "}
+            {d.connections.length}{" "}
+            {d.connections.length === 1 ? "wire" : "wires"}
           </span>
           <button
             className="link"
@@ -564,21 +575,7 @@ export function Editor({
             ))}
           </select>
         </label>
-        <div className="pair">
-          <label>
-            Template{" "}
-            <select
-              aria-label="New component template"
-              value={template}
-              onChange={(e) => pick(e.target.value)}
-            >
-              {Object.keys(templates).map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <button onClick={add}>Add component</button>
-        </div>
+        <ComponentLibrary insert={add} full={d.nodes.length >= 200} />
         <details>
           <summary>Shared component catalog</summary>
           <p>
@@ -599,7 +596,7 @@ export function Editor({
               </option>
             ))}
           </select>
-          <button disabled={!entry} onClick={insert}>
+          <button disabled={!entry || d.nodes.length >= 200} onClick={insert}>
             Insert catalog copy
           </button>
           {more && (

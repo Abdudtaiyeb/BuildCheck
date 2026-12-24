@@ -869,3 +869,41 @@ figure {
   overflow-wrap: anywhere;
   letter-spacing: normal;
 }
+
+.builtins {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.builtins p {
+  font-size: 13px;
+  margin: 6px 0;
+  line-height: 1.4;
+}
+.builtins .quickParts,
+.portPreview {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.builtins .quickParts button {
+  width: auto;
+  flex: 1 1 auto;
+  padding: 6px 8px;
+  font-size: 13px;
+  margin: 0;
+  background: white;
+}
+.builtins .quickParts button:hover {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.portPreview span {
+  font-size: 12px;
+  background: #d7eae7;
+  color: var(--navy);
+  padding: 3px 6px;
+  border-radius: 5px;
+}
