@@ -13,9 +13,9 @@ from pymongo.errors import PyMongoError
 from .dashboard import dashboard_router
 from .engine import analyze, evaluate
 from .models import Component, Design, Project, TrialInput
-from .portable import Archive, export_project, restore
+from .portable import Archive, digest, export_project, restore
 from .repo import Conflict, Missing, Repo, TooLarge, record
-from .templates import BY_SLUG, EXAMPLES
+from .templates import BY_SLUG, EXAMPLES, ORIGINAL_KITS, project_options
 
 
 def create_app(db, token, demo=False):
@@ -53,6 +53,8 @@ def create_app(db, token, demo=False):
     ]:
         app.add_exception_handler(error, handler(status, message))
 
+    app.get("/api/project-options")(project_options)
+
     @app.get("/api/templates")
     def templates():
         return [item.preview() for item in EXAMPLES]
@@ -89,9 +91,9 @@ def create_app(db, token, demo=False):
         return repo.publish(data)
 
     @app.get("/api/projects/{key}/export")
-    def export(key: UUID):
+    def export(key: UUID, legacy: bool = False):
         try:
-            return export_project(repo, key)
+            return export_project(repo, key, legacy=legacy)
         except ValueError as exc:
             raise HTTPException(
                 422,
@@ -101,6 +103,9 @@ def create_app(db, token, demo=False):
     @app.post("/api/import", status_code=201)
     def import_copy(data: Archive):
         try:
+            kit = ORIGINAL_KITS.get(data.sha256)
+            if kit and digest(data.payload) == data.sha256:
+                data = kit.archive()
             return restore(repo, data)
         except (ValueError, csv.Error, OverflowError) as exc:
             raise HTTPException(
@@ -170,8 +175,7 @@ def create_app(db, token, demo=False):
             "format": "buildcheck-report-1",
             "project": {
                 "id": str(key),
-                "name": project["name"],
-                "domain": project["domain"],
+                **Project.from_record(project).model_dump(),
             },
             "revision": revision,
             "run": run,

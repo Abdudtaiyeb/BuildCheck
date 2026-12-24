@@ -43,7 +43,7 @@ def verify(data):
             require(len(BSON.encode(doc)) < 16 * 1024**2)
     heads = {}
     for doc in data["projects"]:
-        Project(name=doc["name"], domain=doc["domain"])
+        Project.from_record(doc)
         heads[doc["_id"]] = (0, None)
     revisions = set()
     for doc in sorted(data["revisions"], key=lambda r: r["number"]):

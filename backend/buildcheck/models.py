@@ -9,9 +9,50 @@ from .energy import Battery
 Name = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[^\s].*$")]
 
 
+Discipline = Literal[
+    "General",
+    "Agricultural",
+    "Aerospace",
+    "Aerodynamics",
+    "Automotive",
+    "Electrical",
+    "Electronics",
+    "Manufacturing",
+    "Marine",
+    "Mechanical",
+    "Renewable Energy",
+    "Robotics",
+]
+ProjectType = Literal[
+    "general",
+    "rc-car",
+    "rover",
+    "quad",
+    "arm",
+    "pump",
+    "conveyor",
+    "kart",
+    "irrigation",
+    "boat",
+    "solar-wing",
+]
+
+
 class Project(Model):
     name: Name
+    # Legacy API key. Only this profile selects engine calculations.
     domain: Literal["generic", "rover"] = "generic"
+    discipline: Discipline = "General"
+    project_type: ProjectType = "general"
+
+    @classmethod
+    def from_record(cls, doc):
+        return cls(
+            name=doc["name"],
+            domain=doc["domain"],
+            discipline=doc.get("discipline", "General"),
+            project_type=doc.get("project_type", "general"),
+        )
 
 
 class Port(Model):

@@ -12,6 +12,7 @@ from .models import Design, Project, Provenance
 from .repo import Conflict, TooLarge, record
 
 LIMIT = 12 * 1024 * 1024
+LEGACY_FIELDS = {"project": {"discipline", "project_type"}}
 
 
 class Archive(Model):
@@ -35,7 +36,7 @@ def digest(payload):
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
-def export_project(repo, key):
+def export_project(repo, key, *, legacy=False):
     project = repo.get("projects", key)
     if not project["head"]:
         raise Conflict
@@ -84,10 +85,10 @@ def export_project(repo, key):
         raise Conflict
     history = History(
         format="buildcheck-1",
-        project=Project(name=project["name"], domain=project["domain"]),
+        project=Project.from_record(project),
         revisions=snapshots,
     )
-    payload = history.model_dump_json()
+    payload = history.model_dump_json(exclude=LEGACY_FIELDS if legacy else None)
     if len(payload.encode()) > LIMIT:
         raise TooLarge
     return Archive(payload=payload, sha256=digest(payload))
@@ -101,7 +102,7 @@ def restore(repo, archive):
     history = History.model_validate_json(archive.payload)
     project = record(
         name=history.project.name[:73] + " (copy)",
-        domain=history.project.domain,
+        **history.project.model_dump(exclude={"name"}),
         head=None,
     )
     revisions = []

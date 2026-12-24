@@ -1,9 +1,10 @@
 """Synthetic classroom examples. Both revisions use the normal portable project schema."""
 
 from dataclasses import dataclass
+from typing import get_args
 
-from .models import Design, Node, Port, Position, Project, Provenance
-from .portable import Archive, History, Snapshot, digest
+from .models import Design, Discipline, Node, Port, Position, Project, Provenance
+from .portable import LEGACY_FIELDS, Archive, History, Snapshot, digest
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,9 @@ class Example:
             "slug": self.slug,
             "name": self.history.project.name,
             "fields": self.fields,
+            "discipline": self.history.project.discipline,
+            "project_type": self.history.project.project_type,
+            "profile": self.history.project.domain,
             "lesson": self.lesson,
             "limits": self.limits,
             "marker": self.marker,
@@ -154,7 +158,14 @@ def example(
         marker,
         History(
             format="buildcheck-1",
-            project=Project(name=name, domain="rover" if wheels else "generic"),
+            project=Project(
+                name=name,
+                domain="rover" if wheels else "generic",
+                discipline="Manufacturing"
+                if slug == "conveyor"
+                else fields.split(" · ")[0],
+                project_type=slug,
+            ),
             revisions=[
                 Snapshot(design=initial, trials=[]),
                 Snapshot(
@@ -549,3 +560,36 @@ EXAMPLES = (
     ),
 )
 BY_SLUG = {example.slug: example for example in EXAMPLES}
+
+# Recognize only byte-identical V2 kit payloads. Never infer a type from a user name.
+ORIGINAL_KITS = {
+    digest(item.history.model_dump_json(exclude=LEGACY_FIELDS)): item
+    for item in EXAMPLES
+}
+
+
+def project_options():
+    types = [
+        {
+            "id": "general",
+            "label": "General / custom",
+            "discipline": "General",
+            "profile": "generic",
+        }
+    ]
+    for item in EXAMPLES:
+        p = item.history.project
+        label = {
+            "quad": "Mini Quadcopter · bench display",
+            "solar-wing": "Solar Adaptive Wing · bench display",
+            "kart": "Mini Electric Go-Kart · scale model",
+        }.get(item.slug, p.name)
+        types.append(
+            {
+                "id": p.project_type,
+                "label": label,
+                "discipline": p.discipline,
+                "profile": p.domain,
+            }
+        )
+    return {"disciplines": get_args(Discipline), "types": types}

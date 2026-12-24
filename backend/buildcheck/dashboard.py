@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Query
 
 from .engine import ENGINE_VERSION
+from .models import Discipline, ProjectType
 
 ORDER = {
     "newest": [("created_at", -1), ("_id", -1)],
@@ -107,6 +108,8 @@ def card(project):
     else:
         state = "Checked"
     return {
+        "discipline": "General",
+        "project_type": "general",
         **project,
         "head": rev.get("_id"),
         "number": rev.get("number"),
@@ -123,6 +126,8 @@ def dashboard_router(db):
     @routes.get("/api/dashboard")
     def dashboard(
         q: str = Query("", max_length=80),
+        discipline: Discipline | None = None,
+        project_type: ProjectType | None = None,
         domain: Literal["all", "generic", "rover"] = "all",
         order: Literal["newest", "oldest", "name"] = "newest",
         offset: int = Query(0, ge=0),
@@ -133,6 +138,13 @@ def dashboard_router(db):
             match["name"] = {"$regex": re.escape(q.strip()), "$options": "i"}
         if domain != "all":
             match["domain"] = domain
+        for key, value, default in (
+            ("discipline", discipline, "General"),
+            ("project_type", project_type, "general"),
+        ):
+            if value is not None:
+                # MongoDB null matches an absent field on legacy documents.
+                match[key] = {"$in": [default, None]} if value == default else value
         args = (match, ORDER[order], offset, limit)
         if type(db).__module__.startswith("mongomock"):
             page = memory_page(db, *args)
