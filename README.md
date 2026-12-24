@@ -1,28 +1,41 @@
-# BuildCheck V2 · Linux release candidate
+# BuildCheck V2
 
-Local educational design checks and experiment analysis. See [release checklist](RELEASE_CHECKLIST.md), [acceptance evidence](ACCEPTANCE.md) and [module notes](UPGRADE_PROGRESS.md). Keep private data and Guide_doc outside Git.
+BuildCheck is a local engineering workbench for students. Draw a system, connect typed ports, save revisions and see which constraints a design meets. Compare those estimates with measured paths from CSV or calibrated video.
 
-## Local project layout
+**Try the RC Car lab.** Open **Engineering templates**, create an editable copy, and select R1 in History. The drive requires at least 6 V but the supply delivers 5 V. Check R2 to see what changes at 7.2 V. Both revisions remain available for comparison.
 
-**Open from Files on this laptop** · Double-click **Launch BuildCheck V2** in the project folder for the persistent desktop. Keep the exact name and location. The adjacent `BuildCheck` shell script is for terminal commands. If Files was already open when the shortcut was installed, reopen the folder or use **BuildCheck V2** from the app menu.
+- **Design** with 12 domain choices, 11 project types including General / custom, 25 editable component presets and 10 synthetic labs.
+- **Check** wiring, voltage, shared current, signal protocols, cost, mass and battery phases. Only the ground-rover profile adds wheel speed and steady torque estimates.
+- **Experiment** with XY plots, speed, sample gaps and baseline comparisons. The video tool follows a single green marker with a fixed camera.
+- **Save** versioned designs in local MongoDB or try the temporary demo. The interface uses React, TypeScript and React Flow. Python and FastAPI serve the interface and run deterministic checks.
 
-The shortcut runs the adjacent V2 package with `--persistent` and ignores file arguments. The local desktop handler and MIME definition are `buildcheck-v2-launcher.desktop` and `buildcheck-v2-launcher.xml` in the user's applications and mime/packages directories. Only the exact shortcut name matches. These registrations are laptop-local. To rebuild the binary in this same folder, run `cc -O2 -s scripts/launch-v2.c -o 'Launch BuildCheck V2' && chmod 700 'Launch BuildCheck V2'`.
+## Run the browser demo on Linux
 
-The **BuildCheck V2** menu entry opens the persistent template release at `dist/linux-v2/BuildCheck/BuildCheck`. From the repository, `./BuildCheck` runs the same template version from source in a temporary demo. Add `--persistent` to keep changes or `--browser` to use the browser. Keep the terminal open when using the browser.
+Use Python 3.12 or newer and a Node.js version supported by Vite 7. The reference build used Python 3.14 and Node.js 26. From a fresh checkout, run the following commands in the repository root. The demo uses an in-memory database.
 
-| Location | Contents |
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements.lock
+(cd frontend && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+./BuildCheck --browser
+```
+
+Open the complete loopback URL printed in the terminal. Keep the link private because it includes the session token. Press Ctrl+C to stop the server. Export a project before closing if you want to keep it.
+
+**Verification.** Run `.venv/bin/python -m pytest backend -q`. The reference Linux run passed 51 tests with a local MongoDB executable. Tests that require the server are skipped when it is absent. The [acceptance notes](ACCEPTANCE.md), [release checklist](RELEASE_CHECKLIST.md) and [module history](UPGRADE_PROGRESS.md) document earlier milestones and optional checks.
+
+**Scope and limitations.** These checks support learning and design review. A completed run can still contain unknowns or require physical tests. Enter phase loads separately from the wiring diagram. The engine cannot prove a valid power path through every component. Missing inputs can obscure limit violations. Aircraft examples are stationary classroom models. No flight validation, hardware qualification or safety certification is provided.
+
+Save work before refreshing or switching projects. Back up before importing important data. An interrupted import can leave incomplete records that block a full backup. Keep independent project exports and verify recovery in a separate workspace. Never commit credentials, private data, local archives or generated packages.
+
+## Source layout
+
+| Directory | Purpose |
 | --- | --- |
-| `backend/`, `frontend/`, `scripts/` | Source, backend tests, browser tests and packaging tools |
-| `Guide_doc/` | Six original local PDF guides |
-| `test-kits/five-labs/` | Five diagnostic projects, video and CSV fixtures, guide, ZIP and test helpers |
-| `test-kits/engineering-templates/` | Ten projects, twenty CSVs, guide and ZIP |
-| `docs/local/` | Original improvement roadmap |
-| `.local/archive/` | Previous packages under `releases/`, previous documents, build intermediates, isolated rehearsal data and a move manifest |
-| `.venv/`, `.local/` | Python environment and local build, browser and database dependencies |
-
-The guides, kits, local roadmap, archive and packages are laptop-local. Leave the two XDG data locations, private credentials, desktop shortcuts and Compass installation where they are. Never publish the local archive or data directories. Keep the source launcher, frontend build and dependencies together.
-
-On this laptop the packaged launcher forwards to `dist/linux-v2/BuildCheck/.current/BuildCheck`. Keep the hidden folder with the application. The previous runtime files were retained for the window that was open during installation. Save edits and close that window before opening the updated version. New releases built by `scripts/release.sh` still contain a standalone application folder.
+| `backend/buildcheck/` | API, engineering checks, example projects, MongoDB storage and recovery |
+| `backend/tests/` | Isolated model, API and storage tests |
+| `frontend/src/` | Dashboard, graph editor, component library and trial charts |
+| `scripts/` | Browser checks, sample export, native window and Linux packaging |
 
 ## Choose a project and add parts
 
@@ -77,27 +90,15 @@ Use a fresh output path. The generator reads only the built-in definitions and u
 
 The browser checks assume the built frontend, local Playwright Core, Chrome stable and, for the last two commands, the V2 Linux package. All checks use temporary demo data. The editable examples are defined in `backend/buildcheck/templates.py`. The picker is in `frontend/src/Templates.tsx`. The two read-only template routes use the existing session checks. Saving a copy reuses the existing archive importer.
 
-## Start here
+## Persistent and desktop modes
 
-On this laptop, open a terminal in the repository and run the packaged demo.
+Persistent mode requires a compatible MongoDB Community server binary at `.local/mongod`. Obtain it from the official MongoDB distribution for your Linux system and verify its published checksum before use. The Python driver alone does not install a server. The repository excludes MongoDB, user data, private guides, desktop registrations and prebuilt applications.
 
-    cd ~/Projects/Buildcheck
-    dist/linux-v2/BuildCheck/BuildCheck
+```sh
+./BuildCheck --persistent --browser
+```
 
-Demo changes disappear on exit. For persistent V2 data use the native window or browser, one at a time.
-
-    dist/linux-v2/BuildCheck/BuildCheck --persistent
-    dist/linux-v2/BuildCheck/BuildCheck --persistent --browser
-
-Keep the whole application folder together. From inside that folder, or from the source root with its built frontend and local Python environment, the equivalent command is `./BuildCheck --persistent --browser`.
-
-Open the complete private terminal link in Chrome. Leave the terminal open.
-Use Ctrl+C to close the API and its own database. For the native window use
-`./BuildCheck --persistent` and close the window to stop. Native mode builds
-scripts/window.c locally with GTK 3 and WebKitGTK 4.1 on first use.
-
-For a temporary example use `./BuildCheck --browser` or `./BuildCheck`.
-Demo sessions discard all changes on exit and never connect to the real database.
+For a native Linux window, use `./BuildCheck` for a demo or `./BuildCheck --persistent` for local storage. This requires a C compiler, pkg-config, GTK 3 and WebKitGTK 4.1 development files. Use one persistent instance at a time. Allow the app to shut down before reopening it.
 
 storage.py starts .local/mongod with authentication, a dynamic loopback port
 and a private Unix socket. One persistent launcher holds an exclusive lock.
@@ -110,6 +111,8 @@ A forced kill can leave the database running. Inspect the private mongod.log
 before recovery. Never terminate unrelated servers or remove MongoDB lock files.
 
 ## Upgrade from V1 without replacing it
+
+This optional procedure assumes you already have both local packages. Adjust the example paths for your own installation.
 
 V2 starts with separate storage. An empty dashboard on first launch is expected. The V1 database stays at its original location. V2 reads older projects. Older programs may reject new fields. Never point V1 at V2 data.
 
@@ -130,14 +133,9 @@ For later sessions set XDG_DATA_HOME to the printed recovered root for each V2 c
 
 **Rollback** — close V2 and run `.local/archive/releases/linux-v1/BuildCheck/BuildCheck --persistent` with the original environment. Changes made in V2 stay in V2. Keep the backup and both workspaces. If you used an earlier source preview sharing V1 storage, preserve a backup and verify it first. Isolation cannot undo changes already saved by a preview.
 
-## Compass on this laptop
+## Inspecting persistent data
 
-Start persistent V2 first. In another terminal, use the installed helper with the V2 path. For a recovered copy replace data_root with the printed recovered root.
-
-    data_root="${XDG_DATA_HOME:-$HOME/.local/share}"
-    XDG_DATA_HOME="$data_root/BuildCheck-v2" "$HOME/.local/bin/buildcheck-compass"
-
-Choose BuildCheck in Compass and connect if prompted. Inspect buildcheck.projects, revisions, runs or components. Close Compass before stopping BuildCheck. The helper requests read-only UI mode and disables its shell. The underlying application account still has write permission. Never share the private connection file or launcher link.
+In a MongoDB client, the application database contains projects, revisions, runs and components. Use a read-only account for inspection where available. Never share database credentials or connection files.
 
 ## Foundation (guides 00 & 01)
 
@@ -168,7 +166,7 @@ general object tracking, raw artifact storage or background jobs yet.
 
 ## Desktop browser (guide 05)
 
-The interface is built on this laptop. From the project root run
+After building the UI, the equivalent Python command from the project root is
 
     PYTHONPATH=backend .venv/bin/python -m buildcheck --demo
 
@@ -190,14 +188,7 @@ In History, choose a comparison revision. Open Evidence to read the reason or se
 
 frontend/src/Dashboard.tsx handles selection. frontend/src/main.tsx coordinates visual editing, checks
 and CSV. frontend/src/styles.css styles the workspace. backend/buildcheck/__main__.py
-serves frontend/dist and the API on one loopback origin. Rebuild on this laptop with
-
-    cd frontend
-    node ../.local/package/bin/npm-cli.js ci --ignore-scripts --no-audit --no-fund
-    node ../.local/package/bin/npm-cli.js run build
-
-On a fresh checkout use npm in place of node ../.local/package/bin/npm-cli.js.
-Node 26 and npm 11 were used here. The local tools and builds are ignored.
+serves frontend/dist and the API on one loopback origin. Rebuild after UI changes with `(cd frontend && npm run build)`.
 
 ## Verification and next work
 
@@ -243,7 +234,7 @@ distance change and dashed reference speed. Enter the same setup label for repea
 No physical rover was measured. Synthetic tests cover a 5 m CSV and a 1 m
 manual video example.
 
-## Verification on this laptop
+## Optional browser verification
 
 Run the Python suite from the project root as above. After building the frontend,
 run the local browser check from the root.
@@ -312,7 +303,7 @@ database backup and disaster recovery remain outside this tool.
 
 ## Reading the checks
 
-Choose a template beside Add component or start blank. Templates supply generic
+Choose an Inspector template or start blank. Templates supply generic
 ports only. Use component datasheets for limits. Enter a power output rating in
 amperes and each input demand in amperes. The engine sums loads sharing an
 output. A known overload fails even if another demand is missing. Otherwise
@@ -396,6 +387,6 @@ Python, bundles frontend/dist, copies MongoDB and its notices, and compiles
 the GTK shell. Use the executable BuildCheck inside the resulting BuildCheck
 folder. Building needs a C compiler, pkg-config and WebKitGTK 4.1 development
 files. The executable needs compatible Linux host libraries. Native mode needs
-GTK 3 and WebKitGTK 4.1. The folder is for local use on this laptop. It is
+GTK 3 and WebKitGTK 4.1. The resulting folder is intended for local use. It is
 neither a cross-platform installer nor a byte-identical build guarantee.
 No user database or credentials are packaged.
