@@ -22,6 +22,39 @@ The **BuildCheck V2** menu entry opens the persistent template release at `dist/
 
 The guides, kits, local roadmap, archive and packages are laptop-local. Leave the two XDG data locations, private credentials, desktop shortcuts and Compass installation where they are. Never publish the local archive or data directories. Keep the source launcher, frontend build and dependencies together.
 
+On this laptop the packaged launcher forwards to `dist/linux-v2/BuildCheck/.current/BuildCheck`. Keep the hidden folder with the application. The previous runtime files were retained for the window that was open during installation. Save edits and close that window before opening the updated version. New releases built by `scripts/release.sh` still contain a standalone application folder.
+
+## Choose a project and add parts
+
+On **Projects → New project**, choose **Project type** first, then adjust **Domain** and **Validation profile** separately. The ten named types open an empty design. Use **Engineering templates** for a populated copy with two saved revisions and trials. **General / custom** keeps the original editable voltage exercise. Search by name and combine the three dashboard filters.
+
+| Project type | Suggested primary domain | Validation profile |
+| --- | --- | --- |
+| RC Car | Electrical | Ground rover |
+| Obstacle-Avoiding Rover | Robotics | Ground rover |
+| Mini Quadcopter, stationary display | Aerospace | Generic |
+| Robotic Arm | Robotics | Generic |
+| Solar Water Pump | Renewable Energy | Generic |
+| Mini Conveyor Belt | Manufacturing | Generic |
+| Mini Electric Go-Kart, scale model | Automotive | Ground rover |
+| Automatic Irrigation System | Agricultural | Generic |
+| RC Boat | Marine | Generic |
+| Solar Adaptive Wing, stationary display | Aerospace | Generic |
+
+The other selectable domains are General, Aerodynamics, Electronics and Mechanical. Domain and type are organizational labels. The API retains `domain` for the validation profile and stores the two labels in `discipline` and `project_type`. Ground rover adds ideal wheel speed and steady torque. No label enables a specialized simulation. Aircraft examples are stationary teaching models.
+
+In **Design → Inspector**, search the **Component library** by name, category or port kind. Select a template to preview its ports, then choose **Add component**. The **+ Battery**, **+ DC motor** and **+ Servo** buttons insert copies immediately. Blank lets you define a custom part. The 25 built-ins use five groups.
+
+- **Power and storage** includes Battery, Power supply, Power source, Solar panel, DC-DC converter and Charge controller.
+- **Switching and protection** includes Switch, Fuse and Relay.
+- **Drives and motion** includes DC motor, Servo, Motor controller and Stepper motor.
+- **Electronics and sensors** includes Microcontroller, Sensor, Proximity sensor, Moisture sensor, Encoder, Logger and Display.
+- **Mechanical and fluid** includes Wheel, Gearbox, Pump, Conveyor belt and Valve.
+
+Try a battery and a DC motor. Connect **positive → supply**. Save a revision and run checks. Blank ratings should yield UNKNOWN. Enter verified voltage, current, mass and price data on each copy. Record the source, then save a version in **Shared component catalog** to reuse your specifications. Output voltage and output current rating use V and A. Inputs use minimum and maximum V and demand in A. Signals require matching protocol information and may still require bench tests. Power phases, battery Wh and reserve are separate model inputs. Fuse trip curves, inrush, servo torque and pump flow require independent verification.
+
+Older records are shown as General / custom with their existing profile. No migration writes are needed. Exact original kit files receive the corresponding labels when imported. Standard project exports retain both labels. In **History**, use **Export for earlier V2** for a copy without the two new fields. This leaves saved data intact. Keep full workspace backups with the matching application version.
+
 ## Try ten engineering templates
 
 In this source checkout, run `./BuildCheck` for the temporary desktop demo or `./BuildCheck --browser` for a private browser link. Open **Projects → Engineering templates**. Previewing does not create records. **Create editable copy** imports a fresh project with two saved revisions. Use **Import project copy** for an extracted project JSON. This also works with the archived V2 package.
@@ -151,7 +184,7 @@ Try Create project → Save revision → Run checks. The example deliberately ex
 a 5 V limit. Select Supply and change its output to 5 V, save again and rerun.
 Open Experiments and choose Measure path for the 5 m example. Use History to revisit the first revision. Save edits before leaving Design for another project.
 
-My projects searches all names before pagination (12 per page). Filter by project type or sort by creation time or name. Refresh projects after changes in another window. Outdated means an earlier revision has a check and the newest one is unchecked. Checked may include unknown or conditional findings. Review counts before drawing conclusions.
+My projects searches all names before pagination (12 per page). Filter by domain, project type or validation profile and sort by creation time or name. Refresh projects after changes in another window. Outdated means an earlier revision has a check and the newest one is unchecked. Checked may include unknown or conditional findings. Review counts before drawing conclusions.
 
 In History, choose a comparison revision. Open Evidence to read the reason or select a revision and port button to inspect its saved design. Save pending edits before following links.
 
