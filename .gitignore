@@ -29,3 +29,18 @@ mongod.lock
 
 # Locally compiled desktop shortcut
 /Launch BuildCheck V2
+
+# Local development notes and private documents
+/ACCEPTANCE.md
+/RELEASE_CHECKLIST.md
+/UPGRADE_PROGRESS.md
+*.pdf
+*.zip
+*.tar.gz
+*.tgz
+*.sqlite
+*.sqlite3
+*.p12
+*.pfx
+*.kdbx
+*.secrets

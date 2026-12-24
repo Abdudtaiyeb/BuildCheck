@@ -21,8 +21,7 @@ cp .local/mongod "$out/.local/"
 cc -Wall -O2 scripts/window.c -o "$out/.local/buildcheck-window" $(pkg-config --cflags --libs webkit2gtk-4.1)
 archive=mongodb-linux-x86_64-ubuntu2404-8.0.17
 tar -xzf ".local/$archive.tgz" -C "$out/notices" --strip-components=1 "$archive/LICENSE-Community.txt" "$archive/THIRD-PARTY-NOTICES" "$archive/MPL-2"
-cp README.md UPGRADE_PROGRESS.md RELEASE_CHECKLIST.md "$out/"
-if [ -f ACCEPTANCE.md ]; then cp ACCEPTANCE.md "$out/"; fi
+cp README.md "$out/"
 cat > "$out/BuildCheck" <<'LAUNCH'
 #!/bin/sh
 set -eu
