@@ -374,11 +374,11 @@ try {
   await page.getByLabel("Sort projects").selectOption("oldest");
   await page.getByText(/Page 1 · 12 shown/).waitFor();
   await page
-    .getByRole("combobox", { name: "Project type" })
+    .getByRole("combobox", { name: "Filter by Validation profile" })
     .selectOption("generic");
   await page.getByText(/No projects here/).waitFor();
   await page
-    .getByRole("combobox", { name: "Project type" })
+    .getByRole("combobox", { name: "Filter by Validation profile" })
     .selectOption("rover");
   await page.getByLabel("Search all projects").fill("BENCH");
   await page.getByText(/Page 1 · 1 shown/).waitFor();

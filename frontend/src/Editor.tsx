@@ -128,12 +128,14 @@ function Tags({
   );
 }
 export function Editor({
+  classification,
   request,
   focusPort,
   value,
   change,
   rover,
 }: {
+  classification: string;
   focusPort?: Endpoint;
   request: (path: string, data?: unknown) => Promise<any>;
   value: string;
@@ -362,7 +364,7 @@ export function Editor({
       <section className="board">
         <div className="boardHead">
           <div>
-            <small>{rover ? "GROUND ROVER" : "GENERIC"}</small>
+            <small className="classification">{classification}</small>
             <h2>Diagram</h2>
           </div>
           <span>

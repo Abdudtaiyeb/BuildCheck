@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { request } from "./api";
 import { Icon } from "./Visuals";
+import { Classification, labelText, type Choices } from "./Classification";
 import type { Run } from "./Findings";
 export type Project = {
   _id: string;
   name: string;
   head: string | null;
   domain: string;
+  discipline?: string;
+  project_type?: string;
   created_at: string;
 };
 type Card = Project & {
@@ -17,9 +20,20 @@ type Card = Project & {
   last_number: number | null;
 };
 const pageSize = 12;
-export function Dashboard({ open }: { open: (p: Project) => void }) {
+export function Dashboard({
+  open,
+  options,
+}: {
+  options: Choices;
+  open: (p: Project) => void;
+}) {
   const [q, search] = useState("");
-  const [domain, filter] = useState("all");
+  const [filters, filter] = useState({
+    domain: "all",
+    discipline: "",
+    project_type: "",
+  });
+  const { domain, discipline, project_type } = filters;
   const [order, sort] = useState("newest");
   const [offset, page] = useState(0);
   const [reload, refresh] = useState(0);
@@ -33,6 +47,8 @@ export function Dashboard({ open }: { open: (p: Project) => void }) {
       const params = new URLSearchParams({
         q,
         domain,
+        ...(discipline ? { discipline } : {}),
+        ...(project_type ? { project_type } : {}),
         order,
         offset: String(offset),
         limit: String(pageSize),
@@ -49,7 +65,7 @@ export function Dashboard({ open }: { open: (p: Project) => void }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [q, domain, order, offset, reload]);
+  }, [q, domain, discipline, project_type, order, offset, reload]);
   return (
     <section>
       <h2>My projects</h2>
@@ -67,20 +83,15 @@ export function Dashboard({ open }: { open: (p: Project) => void }) {
         />
       </label>
       <div className="pair">
-        <label>
-          Project type
-          <select
-            value={domain}
-            onChange={(e) => {
-              filter(e.target.value);
-              page(0);
-            }}
-          >
-            <option value="all">All types</option>
-            <option value="generic">Generic</option>
-            <option value="rover">Ground rover</option>
-          </select>
-        </label>
+        <Classification
+          options={options}
+          filter
+          values={filters}
+          change={(next) => {
+            filter(next);
+            page(0);
+          }}
+        />
         <label>
           Sort projects
           <select
@@ -119,7 +130,7 @@ export function Dashboard({ open }: { open: (p: Project) => void }) {
             <span>
               <strong>{p.name}</strong>
               <small>
-                {p.domain === "rover" ? "Ground rover" : "Generic"} · Created{" "}
+                {labelText(p, options)} · Created{" "}
                 {new Date(p.created_at).toLocaleDateString()}
               </small>
               <b data-state={p.state}>

@@ -20,6 +20,7 @@ const Editor = lazy(() =>
 );
 import { Templates } from "./Templates";
 import { Dashboard, type Project } from "./Dashboard";
+import { Classification, labelText, type Choices } from "./Classification";
 const example = {
   nodes: [
     {
@@ -73,7 +74,15 @@ function App() {
   }
   const [project, select] = useState<Project>();
   const [name, rename] = useState("Bench rover");
-  const [domain, setDomain] = useState("rover");
+  const [choices, setChoices] = useState<Choices>({
+    disciplines: [],
+    types: [],
+  });
+  const [labels, setLabels] = useState({
+    domain: "rover",
+    discipline: "Robotics",
+    project_type: "general",
+  });
   const [design, edit] = useState("");
   const [active, view] = useState<string | null>(null);
   const [versions, setVersions] = useState<
@@ -128,6 +137,7 @@ function App() {
         throw Error(
           "Open the complete terminal link, including # and the text after it. Leave the terminal running.",
         );
+      setChoices(await request("project-options"));
       setMode((await request("health")).mode);
     });
   }, []);
@@ -138,7 +148,11 @@ function App() {
     view(latest.head);
     mark(false);
     select(latest);
-    edit(JSON.stringify(rev?.design ?? example, null, 2));
+    const start =
+      latest.project_type && latest.project_type !== "general"
+        ? { nodes: [], connections: [] }
+        : example;
+    edit(JSON.stringify(rev?.design ?? start, null, 2));
     clearResults();
     go("Design");
     warn("");
@@ -308,23 +322,33 @@ function App() {
                   onChange={(e) => rename(e.target.value)}
                 />
               </label>
-              <label>
-                Domain
-                <select
-                  aria-label="Domain"
-                  value={domain}
-                  onChange={(e) => setDomain(e.target.value)}
-                >
-                  <option value="rover">Ground rover</option>
-                  <option value="generic">Generic</option>
-                </select>
-              </label>
+              <Classification
+                options={choices}
+                values={labels}
+                change={(next) => {
+                  const suggested = (id: string) =>
+                    id === "general"
+                      ? "Bench rover"
+                      : choices.types.find((t) => t.id === id)?.label;
+                  if (
+                    next.project_type !== labels.project_type &&
+                    name === suggested(labels.project_type)
+                  )
+                    rename(suggested(next.project_type) ?? name);
+                  setLabels(next);
+                }}
+              />
+              <p className="profileHint">
+                {labels.project_type === "general"
+                  ? "Starts with the editable voltage example."
+                  : "Starts with an empty diagram. Use Engineering templates above for a filled example."}
+              </p>
               <button
                 disabled={!name.trim()}
                 onClick={() =>
                   act(async () => {
                     if (!discard()) return;
-                    await open(await request("projects", { name, domain }));
+                    await open(await request("projects", { name, ...labels }));
                   })
                 }
               >
@@ -361,7 +385,9 @@ function App() {
                 />
               </details>
             </section>
-            {hasSession && <Dashboard open={(p) => act(() => open(p))} />}
+            {hasSession && (
+              <Dashboard options={choices} open={(p) => act(() => open(p))} />
+            )}
           </div>
         </main>
       ) : (
@@ -378,6 +404,7 @@ function App() {
                   mark(true);
                   edit(s);
                 }}
+                classification={labelText(project, choices)}
                 rover={project.domain === "rover"}
               />{" "}
             </Suspense>
@@ -657,6 +684,26 @@ function App() {
               </button>
               <small>
                 All saved revisions and XY trials. Save edits before export.
+              </small>
+              <button
+                className="link"
+                disabled={!project.head || dirty}
+                onClick={() =>
+                  act(async () =>
+                    saveFile(
+                      await request(
+                        "projects/" + project._id + "/export?legacy=true",
+                      ),
+                      "legacy-" + project._id + ".json",
+                    ),
+                  )
+                }
+              >
+                Export for earlier V2
+              </button>
+              <small>
+                Omits domain and project type labels. The validation profile is
+                preserved.
               </small>
             </section>
           )}

@@ -6,6 +6,8 @@ type Preview = {
   slug: string;
   name: string;
   fields: string;
+  discipline: string;
+  profile: string;
   parts: string[];
   lesson: string;
   marker: string;
@@ -65,6 +67,12 @@ export function Templates({ create }: { create: (slug: string) => void }) {
               </select>
             </label>
             <small>{item.fields}</small>
+            <p>
+              Primary domain · {item.discipline}
+              <br />
+              Validation ·{" "}
+              {item.profile === "rover" ? "Ground rover" : "Generic"}
+            </p>
             <ul aria-label="Included components">
               {item.parts.map((p) => (
                 <li key={p}>{p}</li>

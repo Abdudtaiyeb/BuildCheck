@@ -861,3 +861,11 @@ figure {
 .limits h3 {
   margin-top: 18px;
 }
+
+.profileHint {
+  font-size: 14px;
+}
+.classification {
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+}

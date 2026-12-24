@@ -118,6 +118,27 @@ try {
     await click("‹ Projects");
     console.log(slug, "R1/R2 and trial comparison passed");
   }
+  const control = (name) => page.getByRole("combobox", { name, exact: true });
+  const dashboard = page.locator(".projectRow");
+  await control("Filter by Domain").selectOption("Robotics");
+  await page.getByText(/Page 1 · 2 shown/).waitFor();
+  await control("Filter by Project type").selectOption("arm");
+  await page.getByText(/Page 1 · 1 shown/).waitFor();
+  assert.match(await dashboard.innerText(), /Robotics · Robotic Arm · Generic/);
+  await control("Filter by Validation profile").selectOption("rover");
+  await page.getByText(/No projects here/).waitFor();
+  await control("Project type").selectOption("pump");
+  assert.equal(await control("Domain").inputValue(), "Renewable Energy");
+  assert.equal(await control("Validation profile").inputValue(), "generic");
+  await control("Domain").selectOption("Mechanical");
+  await page.getByLabel("Name", { exact: true }).fill("Bench circuit");
+  await page.getByRole("button", { name: /Create project/ }).click();
+  await page
+    .locator(".classification")
+    .filter({ hasText: "Mechanical · Solar Water Pump · Generic" })
+    .waitFor();
+  await page.getByText("0 parts · 0 wires").waitFor();
+  console.log("Project choices, overrides and combined filters passed");
   assert.deepEqual(errors, []);
 } finally {
   server.kill("SIGINT");
