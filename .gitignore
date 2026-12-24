@@ -26,3 +26,6 @@ accounts.json
 WiredTiger*
 mongod.lock
 /BuildCheck-v2/
+
+# Locally compiled desktop shortcut
+/Launch BuildCheck V2

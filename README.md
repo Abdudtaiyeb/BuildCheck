@@ -4,6 +4,10 @@ Local educational design checks and experiment analysis. See [release checklist]
 
 ## Local project layout
 
+**Open from Files on this laptop** · Double-click **Launch BuildCheck V2** in the project folder for the persistent desktop. Keep the exact name and location. The adjacent `BuildCheck` shell script is for terminal commands. If Files was already open when the shortcut was installed, reopen the folder or use **BuildCheck V2** from the app menu.
+
+The shortcut runs the adjacent V2 package with `--persistent` and ignores file arguments. The local desktop handler and MIME definition are `buildcheck-v2-launcher.desktop` and `buildcheck-v2-launcher.xml` in the user's applications and mime/packages directories. Only the exact shortcut name matches. These registrations are laptop-local. To rebuild the binary in this same folder, run `cc -O2 -s scripts/launch-v2.c -o 'Launch BuildCheck V2' && chmod 700 'Launch BuildCheck V2'`.
+
 The **BuildCheck V2** menu entry opens the persistent template release at `dist/linux-v2/BuildCheck/BuildCheck`. From the repository, `./BuildCheck` runs the same template version from source in a temporary demo. Add `--persistent` to keep changes or `--browser` to use the browser. Keep the terminal open when using the browser.
 
 | Location | Contents |
