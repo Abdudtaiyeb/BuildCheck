@@ -1,10 +1,11 @@
-// With a directory of extracted project files, exercise the original V2 importer instead.
+// Exercise the picker by default, or import an extracted project directory.
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-const root = process.argv[2];
+const packaged = process.argv[2] === "--packaged";
+const root = packaged ? process.argv[3] : process.argv[2];
 const examples = [
   "rc-car",
   "rover",
@@ -18,7 +19,7 @@ const examples = [
   "solar-wing",
 ];
 const server = spawn(
-  root ? "dist/linux-v2/BuildCheck/BuildCheck" : "./BuildCheck",
+  root || packaged ? "dist/linux-v2/BuildCheck/BuildCheck" : "./BuildCheck",
   ["--browser"],
   { stdio: ["ignore", "pipe", "inherit"] },
 );

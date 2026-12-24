@@ -13,3 +13,16 @@ dist/
 *.pem
 *.key
 *.bcheck
+
+# Local classroom materials, private exports and managed storage
+/test-kits/
+/docs/local/
+/backups/
+/exports/
+accounts.json
+*.bcheck.*
+*.db
+*.wt
+WiredTiger*
+mongod.lock
+/BuildCheck-v2/

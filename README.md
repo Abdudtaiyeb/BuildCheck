@@ -2,9 +2,25 @@
 
 Local educational design checks and experiment analysis. See [release checklist](RELEASE_CHECKLIST.md), [acceptance evidence](ACCEPTANCE.md) and [module notes](UPGRADE_PROGRESS.md). Keep private data and Guide_doc outside Git.
 
+## Local project layout
+
+The **BuildCheck V2** menu entry opens the persistent template release at `dist/linux-v2/BuildCheck/BuildCheck`. From the repository, `./BuildCheck` runs the same template version from source in a temporary demo. Add `--persistent` to keep changes or `--browser` to use the browser. Keep the terminal open when using the browser.
+
+| Location | Contents |
+| --- | --- |
+| `backend/`, `frontend/`, `scripts/` | Source, backend tests, browser tests and packaging tools |
+| `Guide_doc/` | Six original local PDF guides |
+| `test-kits/five-labs/` | Five diagnostic projects, video and CSV fixtures, guide, ZIP and test helpers |
+| `test-kits/engineering-templates/` | Ten projects, twenty CSVs, guide and ZIP |
+| `docs/local/` | Original improvement roadmap |
+| `.local/archive/` | Previous packages under `releases/`, previous documents, build intermediates, isolated rehearsal data and a move manifest |
+| `.venv/`, `.local/` | Python environment and local build, browser and database dependencies |
+
+The guides, kits, local roadmap, archive and packages are laptop-local. Leave the two XDG data locations, private credentials, desktop shortcuts and Compass installation where they are. Never publish the local archive or data directories. Keep the source launcher, frontend build and dependencies together.
+
 ## Try ten engineering templates
 
-In this source checkout, run `./BuildCheck` for the temporary desktop demo or `./BuildCheck --browser` for a private browser link. Open **Projects → Engineering templates**. Previewing does not create records. **Create editable copy** imports a fresh project with two saved revisions. The original packaged V2 launcher can use **Import project copy** with any extracted project JSON. Its interface is unchanged.
+In this source checkout, run `./BuildCheck` for the temporary desktop demo or `./BuildCheck --browser` for a private browser link. Open **Projects → Engineering templates**. Previewing does not create records. **Create editable copy** imports a fresh project with two saved revisions. Use **Import project copy** for an extracted project JSON. This also works with the archived V2 package.
 
 Start with **RC Car**. In **History**, choose R1 and run checks to see the supply below the drive minimum. Choose R2, run checks again and compare results. In **Experiments**, select the longer trial and click **Open recorded trial**, then select the shorter baseline. Try an edit and save R3. Export your copy before closing a demo to keep your work.
 
@@ -19,9 +35,10 @@ Use a fresh output path. The generator reads only the built-in definitions and u
     .venv/bin/python -m pytest backend -q
     cp scripts/template-check.mjs .local/browser/template-check.mjs
     node .local/browser/template-check.mjs
+    node .local/browser/template-check.mjs --packaged
     node .local/browser/template-check.mjs .local/template-kit/unpacked/projects
 
-The browser checks assume the built frontend, local Playwright Core, Chrome stable and, for the last command, the original V2 Linux package. Both checks use temporary demo data. The editable examples are defined in `backend/buildcheck/templates.py`. The picker is in `frontend/src/Templates.tsx`. The two read-only template routes use the existing session checks. Saving a copy reuses the existing archive importer.
+The browser checks assume the built frontend, local Playwright Core, Chrome stable and, for the last two commands, the V2 Linux package. All checks use temporary demo data. The editable examples are defined in `backend/buildcheck/templates.py`. The picker is in `frontend/src/Templates.tsx`. The two read-only template routes use the existing session checks. Saving a copy reuses the existing archive importer.
 
 ## Start here
 
@@ -61,7 +78,7 @@ V2 starts with separate storage. An empty dashboard on first launch is expected.
 
 Close both applications first. From the repository root, check the V1 database exists. The commands below create a new private folder, make a V1 logical backup, check it offline, then recover to a new root. Use the same terminal for all steps. Stop if any command fails.
 
-    v1=dist/linux-v1/BuildCheck/BuildCheck
+    v1=.local/archive/releases/linux-v1/BuildCheck/BuildCheck
     v2=dist/linux-v2/BuildCheck/BuildCheck
     original="${XDG_DATA_HOME:-$HOME/.local/share}/BuildCheck"
     upgrade=$(mktemp -d "$HOME/BuildCheck-upgrade-XXXXXXXX") &&
@@ -74,7 +91,7 @@ Close both applications first. From the repository root, check the V1 database e
 
 For later sessions set XDG_DATA_HOME to the printed recovered root for each V2 command, including backup. The default launcher opens the separate default V2 workspace. Compare projects, history and trials before relying on the recovered copy. For a single project, use V1 Export saved project and V2 Import project copy. This omits validation runs and the shared catalog.
 
-**Rollback** — close V2 and run `dist/linux-v1/BuildCheck/BuildCheck --persistent` with the original environment. Changes made in V2 stay in V2. Keep the backup and both workspaces. If you used an earlier source preview sharing V1 storage, preserve a backup and verify it first. Isolation cannot undo changes already saved by a preview.
+**Rollback** — close V2 and run `.local/archive/releases/linux-v1/BuildCheck/BuildCheck --persistent` with the original environment. Changes made in V2 stay in V2. Keep the backup and both workspaces. If you used an earlier source preview sharing V1 storage, preserve a backup and verify it first. Isolation cannot undo changes already saved by a preview.
 
 ## Compass on this laptop
 

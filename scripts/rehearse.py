@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 
 import httpx
 
-V1 = Path("dist/linux-v1/BuildCheck/BuildCheck").resolve()
+V1 = Path(".local/archive/releases/linux-v1/BuildCheck/BuildCheck").resolve()
+if not V1.exists():
+    V1 = Path("dist/linux-v1/BuildCheck/BuildCheck").resolve()
 V2 = Path("dist/linux-v2/BuildCheck/BuildCheck").resolve()
 
 
